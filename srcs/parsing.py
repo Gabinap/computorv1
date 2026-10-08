@@ -1,45 +1,140 @@
 import re
 
+Poly = dict[int, float]
 
-def parse(equation: str) -> tuple[dict[int, float], dict[int, float]]:
-    """Parse a polynomial equation and return dictionary of coefficients of both."""
-    equation = equation.replace(" ", "")
+TOKEN = re.compile(r"\s*(\d+(\.?\.\d+)?|[xX]|.)")
+
+
+def parse(equation: str) -> tuple[Poly, Poly]:
+    """Split on '=' and return (left, right) polynomials."""
     if equation.count("=") != 1:
         raise ValueError("Equation must contain exactly an '=' sign.")
     left, right = equation.split("=")
-    left_terms = parse_side(left)
-    right_terms = parse_side(right)
-    return (left_terms, right_terms)
-
-FACTOR = r"(?:\d+\.?\d*|\.\d+|[xX](?:\^\d+)?)"
-PRODUCT = rf"{FACTOR}(?:\*?{FACTOR})*"
-SIDE_PATTERN = re.compile(rf"[+-]?{PRODUCT}(?:[+-]{PRODUCT})*")
-TERM_PATTERN = re.compile(rf"([+-]?)({PRODUCT})")
+    return parse_side(left), parse_side(right)
 
 
-def parse_side(side: str) -> dict[int, float]:
-    """Call parse_eq to parse each time a bracket is found."""
-    while "(" in side:
-        side = re.sub(r"\(([^()]+)\)", lambda m: f"({parse_eq(m.group(1))})", side)
-    return parse_eq(side)
+def parse_side(text: str) -> Poly:
+    """Tokenize `text`, call parse_expr, fail if tokens remain."""
+    tokens = Tokens(text)
+    result = parse_expr(tokens)
+    if tokens.peek() is not None:
+        raise ValueError("Unexpected token(s) remaining.")
+    return result
 
 
-def parse_eq(side: str) -> dict[int, float]:
-    """Parse one side of the equation and return {degree: coefficient}.
+class Tokens:
+    def __init__(self, text: str):
+        self.tokens = TOKEN.findall(text)
+        self.pos = 0
 
-    A term is a product of factors (a number or X[^n]) joined by '*',
-    e.g. "4*X^0*5" or "X*X*2".
-    """
-    if not SIDE_PATTERN.fullmatch(side):
-        raise ValueError(f"Invalid syntax: '{side}'")
-    coefficients: dict[int, float] = {}
-    for sign, product in TERM_PATTERN.findall(side):
-        coeff = -1.0 if sign == "-" else 1.0
-        degree = 0
-        for factor in product.split("*"):
-            if factor[0] in "xX":
-                degree += int(factor[2:]) if "^" == factor[1] else 1
-            else:
-                coeff *= float(factor)
-        coefficients[degree] = coefficients.get(degree, 0) + coeff
-    return coefficients
+    def peek(self) -> str | None:
+        if self.pos < len(self.tokens):
+            return self.tokens[self.pos]
+        return None
+
+    def next(self) -> str | None:
+        if self.pos < len(self.tokens):
+            tok = self.tokens[self.pos]
+            self.pos += 1
+            return tok
+        return None
+
+    def expect(self, tok: str) -> None:
+        if self.peek() != tok:
+            raise ValueError(f"Expected token '{tok}', got '{self.peek()}'.")
+        self.next()
+
+
+# expr   := term (('+' | '-') term)*
+# term   := factor (['*'] factor)*
+# factor := ('+' | '-') power
+# power  := atom ['^' atom]
+# atom   := NUMBER | 'X' | '(' expr ')'
+def parse_expr(tokens: Tokens) -> Poly:
+    res = parse_term(tokens)
+    while tokens.peek() in ("+", "-"):
+        op = tokens.next()
+        term = parse_term(tokens)
+        if op == "-":
+            term = poly_neg(term)
+        res = poly_add(res, term)
+    return res
+
+
+def parse_term(tokens: Tokens) -> Poly:
+    res = parse_factor(tokens)
+    while tokens.peek() in ("*", "(", "x", "X"):
+        if tokens.peek() == "*":
+            tokens.next()
+        res = poly_mul(res, parse_factor(tokens))
+    return res
+
+
+def parse_factor(tokens: Tokens) -> Poly:
+    sign = tokens.peek()
+    if sign in ("-", "+"):
+        tokens.next()
+    res = parse_power(tokens)
+    if sign == "-":
+        res = poly_neg(res)
+    return res
+            
+
+def parse_power(tokens: Tokens) -> Poly:
+    a = parse_atom(tokens)
+    if tokens.peek() == "^":
+        tokens.next()
+        p = parse_atom(tokens)
+        p = {i: j for i, j in p.items() if j != 0}
+        if any(i != 0 for i in p):
+            raise ValueError(
+                f"Power can't be a polynomial expression ({p}).")
+        b = p.get(0, 0)
+        if not b == int(b):
+            raise ValueError(f"Power should be an integer ({b}).")
+        if b < 0:
+            raise ValueError(f"Power can't be negative ({b}).")
+        return poly_pow(a, int(b))
+    return a
+
+
+def parse_atom(tokens: Tokens) -> Poly:
+    t = tokens.next()
+    if t in ("x", "X"):
+        return {1: 1}
+    elif t == None:
+        return
+    elif re.fullmatch(r"\d+(\.\d+)?", t):
+        return {0: float(t)}
+    elif t == "(":
+        res = parse_expr(tokens)
+        tokens.expect(")")
+        return res
+    raise ValueError(f"Invalide arg ({t}).")
+
+
+########## Poly
+def poly_add(a: Poly, b: Poly) -> Poly:
+    res = dict(a)
+    for i, cb in b.items():
+        res[i] = res.get(i, 0) + cb
+    return res
+
+
+def poly_neg(a: Poly) -> Poly:
+    return {i: -c for i, c in a.items()}
+
+
+def poly_mul(a: Poly, b: Poly) -> Poly:
+    res: Poly = {}
+    for i, ca in a.items():
+        for j, cb in b.items():
+            res[i + j] = res.get(i + j, 0) + ca * cb
+    return res
+
+
+def poly_pow(a: Poly, n: int) -> Poly:
+    res: Poly = {0: 1.0}
+    for _ in range(n):
+        res = poly_mul(res, a)
+    return res
