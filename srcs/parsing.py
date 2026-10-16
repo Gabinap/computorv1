@@ -88,8 +88,8 @@ def parse_power(tokens: Tokens) -> Poly:
         p = parse_atom(tokens)
         p = {i: j for i, j in p.items() if j != 0}
         if any(i != 0 for i in p):
-            raise ValueError(
-                f"Power can't be a polynomial expression ({format_reduced(p)}).")
+            raise ValueError("Power can't be a polynomial "
+                             f"expression ({format_reduced(p)}).")
         b = p.get(0, 0)
         if not b == int(b):
             raise ValueError(f"Power should be an integer ({b}).")

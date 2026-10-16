@@ -27,7 +27,8 @@ def poly_mul(a: Poly, b: Poly) -> Poly:
 def poly_pow(a: Poly, n: int) -> Poly:
     res: Poly = {0: 1.0}
     if n > 1000:
-        raise ValueError(f"Power can't be superior to 1000 due to optimisation ({n})")
+        raise ValueError("Power can't be superior to 1000 "
+                         f"due to optimisation ({n})")
     for _ in range(n):
         res = poly_mul(res, a)
     return res

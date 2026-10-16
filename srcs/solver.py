@@ -8,7 +8,8 @@ def solve_deg1(a: float, b: float) -> float:
     return (-b) / a
 
 
-def solve_deg2(a: float, b: float, c: float) -> tuple[float, float, float | None]:
+def solve_deg2(a: float, b: float, c: float) \
+        -> tuple[float, float, float | None]:
     x = ft_pow(b, 2) - 4*a*c
     if ft_abs(x) <= EPS:
         return (x, -b/(2*a), x)
@@ -22,7 +23,8 @@ def solve_deg2(a: float, b: float, c: float) -> tuple[float, float, float | None
         return (x, real, unreal)
 
 
-def solve_deg3(a: float, b: float, c: float, d: float) -> tuple[int, float, float | None, float | None]:
+def solve_deg3(a: float, b: float, c: float, d: float) \
+        -> tuple[int, float, float | None, float | None]:
     # p = (3ac - b²) / (3a²)
     p = (3*a*c - ft_pow(b, 2)) / (3*ft_pow(a, 2))
 
@@ -32,7 +34,8 @@ def solve_deg3(a: float, b: float, c: float, d: float) -> tuple[int, float, floa
     # discriminant = Δ = -(4p³ + 27q²)
     delta = -(4*ft_pow(p, 3) + 27*ft_pow(q, 2))
 
-    root_formula = lambda t: t - b/(3*a)
+    def root_formula(t: float) -> float:
+        return t - b/(3*a)
 
     # one or two roots
     if ft_abs(delta) <= EPS:
@@ -60,7 +63,8 @@ def solve_deg3(a: float, b: float, c: float, d: float) -> tuple[int, float, floa
         t_real_part = -(u+v)/2
         t_imag_part = (ft_sqrt(3)/2) * (u - v)
 
-        return (2, root_formula(t1), root_formula(t_real_part), root_formula(t_imag_part))
+        return (2, root_formula(t1),
+                root_formula(t_real_part), root_formula(t_imag_part))
 
     # 3 reals roots
     elif delta > 0:
@@ -82,7 +86,8 @@ def solve(poly: Poly) -> None:
         else:
             print("No solution.")
     elif d not in SOLVERS:
-        print("The polynomial degree is strictly greater than 3, I can't solve.")
+        print(
+            "The polynomial degree is strictly greater than 3, I can't solve.")
     else:
         print(f"Polynomial degree: {d}")
         coeffs = [poly.get(k, 0) for k in range(d, -1, -1)]
@@ -99,26 +104,33 @@ def solve(poly: Poly) -> None:
                 print("The solution is:")
                 print(f_nt(r))
             elif x < 0:
-                print("Discriminant is strictly negative, the two solutions are:")
+                print("Discriminant is strictly negative, "
+                      "the two solutions are:")
                 print(f"{f_nt(r)} + i{f_nt(ur)}")
                 print(f"{f_nt(r)} - i{f_nt(ur)}")
             else:
-                print("Discriminant is strictly positive, the two solutions are:")
+                print("Discriminant is strictly positive, "
+                      "the two solutions are:")
                 print(f_nt(r))
                 print(f_nt(ur))
         elif d == 3:
             x, t1, t2, t3 = solved
             if x == 0:
-                print("Discriminant is nil (q and p as well), the solution is:")
+                print(
+                    "Discriminant is nil (q and p as well), the solution is:")
                 print(t1)
             elif x == 1:
-                print("Discriminant is nul (q or p isn't), the two solution are:")
+                print(
+                    "Discriminant is nul (q or p isn't), the two solution are:"
+                    )
                 print("\n".join(f_nt(t1), f_nt(t2)))
             elif x == 2:
                 f_complex: str = f_nt(t2) + " + i" + f_nt(t3)
                 s_complex: str = f_nt(t2) + " - i" + f_nt(t3)
-                print("Discriminant is strictly negative, the real solution and two complex roots are: ")
+                print("Discriminant is strictly negative, "
+                      "the real solution and two complex roots are: ")
                 print("\n".join(f_nt(t1), f_nt(f_complex), f_nt(s_complex)))
             elif x == 3:
-                print("Discriminant is strictly positive, the 3 reals solutions are:")
+                print("Discriminant is strictly positive, "
+                      "the 3 reals solutions are:")
                 print("\n".join(f_nt(t1), f_nt(t2), f_nt(t3)))
