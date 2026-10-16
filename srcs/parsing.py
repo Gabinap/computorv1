@@ -1,8 +1,9 @@
 import re
 
-Poly = dict[int, float]
+from .poly import (Poly, format_reduced, poly_add, poly_mul, poly_neg,
+                   poly_pow)
 
-TOKEN = re.compile(r"\s*(\d+(\.?\.\d+)?|[xX]|.)")
+TOKEN = re.compile(r"\s*(\d+(?:\.\d+)?|[xX]|\S)")
 
 
 def parse(equation: str) -> tuple[Poly, Poly]:
@@ -47,7 +48,7 @@ class Tokens:
 
 # expr   := term (('+' | '-') term)*
 # term   := factor (['*'] factor)*
-# factor := ('+' | '-') power
+# factor := ['+' | '-'] power
 # power  := atom ['^' atom]
 # atom   := NUMBER | 'X' | '(' expr ')'
 def parse_expr(tokens: Tokens) -> Poly:
@@ -78,7 +79,7 @@ def parse_factor(tokens: Tokens) -> Poly:
     if sign == "-":
         res = poly_neg(res)
     return res
-            
+
 
 def parse_power(tokens: Tokens) -> Poly:
     a = parse_atom(tokens)
@@ -88,7 +89,7 @@ def parse_power(tokens: Tokens) -> Poly:
         p = {i: j for i, j in p.items() if j != 0}
         if any(i != 0 for i in p):
             raise ValueError(
-                f"Power can't be a polynomial expression ({p}).")
+                f"Power can't be a polynomial expression ({format_reduced(p)}).")
         b = p.get(0, 0)
         if not b == int(b):
             raise ValueError(f"Power should be an integer ({b}).")
@@ -101,40 +102,14 @@ def parse_power(tokens: Tokens) -> Poly:
 def parse_atom(tokens: Tokens) -> Poly:
     t = tokens.next()
     if t in ("x", "X"):
-        return {1: 1}
-    elif t == None:
-        return
+        return {1: 1.0}
+    elif not t:
+        raise ValueError("Unexpected end of expression.")
     elif re.fullmatch(r"\d+(\.\d+)?", t):
         return {0: float(t)}
     elif t == "(":
         res = parse_expr(tokens)
         tokens.expect(")")
         return res
-    raise ValueError(f"Invalide arg ({t}).")
+    raise ValueError(f"Invalid arg ({t}).")
 
-
-########## Poly
-def poly_add(a: Poly, b: Poly) -> Poly:
-    res = dict(a)
-    for i, cb in b.items():
-        res[i] = res.get(i, 0) + cb
-    return res
-
-
-def poly_neg(a: Poly) -> Poly:
-    return {i: -c for i, c in a.items()}
-
-
-def poly_mul(a: Poly, b: Poly) -> Poly:
-    res: Poly = {}
-    for i, ca in a.items():
-        for j, cb in b.items():
-            res[i + j] = res.get(i + j, 0) + ca * cb
-    return res
-
-
-def poly_pow(a: Poly, n: int) -> Poly:
-    res: Poly = {0: 1.0}
-    for _ in range(n):
-        res = poly_mul(res, a)
-    return res
