@@ -39,7 +39,7 @@ def solve_deg3(a: float, b: float, c: float, d: float) \
 
     # one or two roots
     if ft_abs(delta) <= EPS:
-        if ft_abs(q) <= 0 and ft_abs(p) <= 0:
+        if ft_abs(q) <= EPS and ft_abs(p) <= EPS:
             t = 0
             return (0, root_formula(t), 0.0, 0.0)
         t1 = 3*q/p
@@ -64,14 +64,47 @@ def solve_deg3(a: float, b: float, c: float, d: float) \
         t_imag_part = (ft_sqrt(3)/2) * (u - v)
 
         return (2, root_formula(t1),
-                root_formula(t_real_part), root_formula(t_imag_part))
+                root_formula(t_real_part), t_imag_part)
 
     # 3 reals roots
     elif delta > 0:
-        # t_k = 2√(-p/3) · cos( (1/3)·acos( (3q/(2p))·√(-3/p) ) - 2πk/3 )
-        kk = [0, 1, 2]
-        primitive_for_t = lambda t: ft_cbrt(t) + p*t + q
-        return (3, root_formula(t_k(kk[0])), root_formula(t_k(kk[1])), root_formula(t_k(kk[2])))
+        # On suppose Δ > 0 pour le cubique déprimé P(t) = t³ + pt + q,
+        #  donc p < 0
+        def P(t: float) -> float:
+            return ft_pow(t, 3) + p*t + q
+        # 1st step, critics points
+        #  m = √(-p/3). La dérivée 3t² + p s'annule en -m et en +m
+        m = ft_sqrt(-p/3)
+
+        # 2nd step, Three intervals
+        #  [-2m, -m], [-m, +m] et [+m, +2m].
+        #  Sur chacun, P prend des signes opposés aux deux bouts,
+        #  donc il contient exactement une racine.
+        intervals: list[tuple[float, float]] = [(-2*m, -m), (-m, m), (m, 2*m)]
+
+        # 3rd step, Pour chaque intervalle,
+        # avec lo et hi ses extrémités, répète 62 fois
+        #  a. mid = (lo + hi) / 2.
+        #  b. Calcule P(mid).
+        #  c. Si P(mid) a le même signe que P(lo), alors la racine est du côté
+        #     de hi: lo = mid. Sinon elle est du côté de lo: hi = mid.
+        res = []
+        for lo, hi in intervals:
+            for _ in range(62):
+                mid = (lo + hi) / 2
+                if (P(mid) > 0) == (P(lo) > 0):
+                    # Pas de changement de signe entre lo et mid,
+                    #  donc la racine est entre mid et hi.
+                    lo = mid
+                else:
+                    hi = mid
+
+            # 4th step, return to x.
+            #  Quand l'intervalle est assez fin,
+            #  prends son milieu, puis ajoute -b/(3a).
+            res.append((lo + hi) / 2 + (-b/(3*a)))
+
+        return (3, *res)
 
 
 SOLVERS = {1: solve_deg1, 2: solve_deg2, 3: solve_deg3}
@@ -89,7 +122,6 @@ def solve(poly: Poly) -> None:
         print(
             "The polynomial degree is strictly greater than 3, I can't solve.")
     else:
-        print(f"Polynomial degree: {d}")
         coeffs = [poly.get(k, 0) for k in range(d, -1, -1)]
         solved = SOLVERS[d](*coeffs)
 
@@ -116,21 +148,19 @@ def solve(poly: Poly) -> None:
         elif d == 3:
             x, t1, t2, t3 = solved
             if x == 0:
-                print(
-                    "Discriminant is nil (q and p as well), the solution is:")
-                print(t1)
+                print("Discriminant is zero (p and q as well), "
+                      "the solution is:")
+                print(f_nt(t1))
             elif x == 1:
-                print(
-                    "Discriminant is nul (q or p isn't), the two solution are:"
-                    )
-                print("\n".join(f_nt(t1), f_nt(t2)))
+                print("Discriminant is zero, the two solutions are:")
+                print("\n".join([f_nt(t1), f_nt(t2)]))
             elif x == 2:
                 f_complex: str = f_nt(t2) + " + i" + f_nt(t3)
                 s_complex: str = f_nt(t2) + " - i" + f_nt(t3)
                 print("Discriminant is strictly negative, "
-                      "the real solution and two complex roots are: ")
-                print("\n".join(f_nt(t1), f_nt(f_complex), f_nt(s_complex)))
+                      "the real solution and two complex roots are:")
+                print("\n".join([f_nt(t1), f_complex, s_complex]))
             elif x == 3:
                 print("Discriminant is strictly positive, "
-                      "the 3 reals solutions are:")
-                print("\n".join(f_nt(t1), f_nt(t2), f_nt(t3)))
+                      "the three real solutions are:")
+                print("\n".join([f_nt(t1), f_nt(t2), f_nt(t3)]))

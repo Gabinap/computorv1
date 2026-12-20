@@ -1,27 +1,27 @@
-from sys import argv, exit
+from sys import argv, exit, stderr
+
 from .parsing import parse
-from .poly import format_reduced, ft_reduce
+from .poly import degree, format_reduced, ft_reduce
 from .solver import solve
 
 
 def main():
     if len(argv) > 2:
-        print("Usage: python -m srcs <polynomial_equation>")
+        print("Usage: python -m srcs [polynomial_equation]", file=stderr)
         exit(1)
-    if len(argv) < 2:
-        equation = input("Enter a polynomial equation: ")
-    else:
-        equation = argv[1]
     try:
-        coefficients = parse(equation)
-        print("Reduced form: "
-              + format_reduced(coefficients[0]) + " = "
-              + format_reduced(coefficients[1]))
-        reduced = ft_reduce(*coefficients)
-        print(" "*14 + f"{format_reduced(reduced)} = 0")
+        equation = argv[1] if len(argv) == 2 else input()
+    except EOFError:
+        print("Error: no equation provided.", file=stderr)
+        exit(1)
+    try:
+        reduced = ft_reduce(*parse(equation))
+        print(f"Reduced form: {format_reduced(reduced)} = 0")
+        if degree(reduced) > 0:
+            print(f"Polynomial degree: {degree(reduced)}")
         solve(reduced)
     except ValueError as e:
-        print("Error:", e)
+        print(f"Error: {e}", file=stderr)
         exit(1)
 
 

@@ -73,7 +73,7 @@ def ft_cbrt(n: float) -> float:
     x = n
     while True:
         nx = (2*x + n / ft_pow(x, 2)) / 3
-        if nx > x:
+        if nx >= x:
             break
         x = nx
 
