@@ -1,12 +1,16 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Dichotomie sur cubique</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>computorv1 — solving a cubic</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-  /* Layout: a maths notebook page. Header, case picker grouped by the sign of delta, one large graph that does
-     the teaching, the solutions as the program prints them, then either the bisection walk-through (delta > 0)
-     or the closed-form steps of the code (delta <= 0). */
+  /* Layout: header, glossary and case table, case picker, one large graph, the solutions as the program
+     prints them, then the method of the selected case (bisection, Cardan or direct formulas), the complex
+     plane view, and the mapping to solve_deg3. */
   :root {
     --bg: #EBF0F2;
     --surface: #FAFCFD;
@@ -36,8 +40,9 @@
     color-scheme: dark;
   }
 
+  *, *::before, *::after { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
   .page { max-width: 1040px; margin-inline: auto; padding-inline: 16px; padding-block: 28px 48px; display: flex; flex-direction: column; gap: 20px; }
   h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 5vw, 38px); line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
   .lede { margin: 6px 0 0; color: var(--muted); max-width: 64ch; }
@@ -111,6 +116,16 @@
   tbody tr.cur { background: var(--grid); font-weight: 500; }
   tbody tr + tr td { border-top: 1px solid var(--grid); }
 
+  :root[lang="en"] .fr, :root[lang="fr"] .en { display: none !important; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .langs .btn { min-height: 32px; padding: 4px 10px; font-family: var(--font-mono); font-size: 12.5px; }
+  table.cases.code td:nth-child(2) { font-family: var(--font-mono); white-space: nowrap; }
+  .defs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14px; }
+  .defs dt { font-weight: 600; }
+  .defs dd { margin: 0; color: var(--muted); }
+  table.cases { font-family: var(--font-body); font-size: 13px; }
+  table.cases td, table.cases th { text-align: left; white-space: normal; vertical-align: top; }
+  table.cases td:first-child { font-family: var(--font-mono); white-space: nowrap; }
   .explain .two.plane { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
   #planewrap { position: relative; }
   #planewrap canvas { display: block; width: 100%; cursor: crosshair; }
@@ -124,34 +139,85 @@
 
   @media (max-width: 760px) {
     .twocol, .explain .two, .explain .two.plane { grid-template-columns: minmax(0, 1fr); }
+    .defs { grid-template-columns: minmax(0, 1fr); }
+    .defs dd { margin-bottom: 6px; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .btn { transition: border-color 0.15s; }
   }
 </style>
+</head>
+<body>
 
 <main class="page">
-  <header>
-    <h1>Dichotomie sur un cubique</h1>
-    <p class="lede">Le signe de Δ décide de la méthode. Avec Δ &gt; 0 il y a trois racines réelles, que la dichotomie isole tour par tour. Avec Δ &lt; 0 ou Δ = 0, les formules de ton code suffisent : ici on les déroule sur la courbe.</p>
+  <header class="top">
+    <div>
+      <h1><span class="en">Solving a cubic equation</span><span class="fr">Résoudre une équation du 3e degré</span></h1>
+      <p class="lede en">How computorv1 finds the solutions of <span class="mono">a·x³ + b·x² + c·x + d = 0</span>. The sign of Δ picks the method: bisection for three real roots, Cardan for one real and two complex roots, direct formulas for multiple roots. Pick an example and the page walks through the computation on the curve.</p>
+      <p class="lede fr">Comment computorv1 trouve les solutions de <span class="mono">a·x³ + b·x² + c·x + d = 0</span>. Le signe de Δ choisit la méthode : dichotomie pour trois racines réelles, Cardan pour une réelle et deux complexes, formules directes pour les racines multiples. Choisis un exemple, la page déroule le calcul sur la courbe.</p>
+    </div>
+    <div class="seg langs" role="group" aria-label="Language / Langue">
+      <button class="btn" type="button" data-lang="en">EN</button>
+      <button class="btn" type="button" data-lang="fr">FR</button>
+    </div>
   </header>
 
-  <section class="panel controls" aria-label="Réglages">
+  <section class="panel explain" aria-labelledby="rep-title">
+    <h2 id="rep-title"><span class="en">Key terms</span><span class="fr">Repères</span></h2>
+    <div class="two">
+      <dl class="defs en">
+        <dt>Root</dt><dd>A value of x such that f(x) = 0. On the curve, it is where the curve touches or crosses the horizontal axis.</dd>
+        <dt>Extremum</dt><dd>A point where the curve changes direction (a bump or a dip). The derivative is 0 there, not f.</dd>
+        <dt>Double, triple root</dt><dd>A root that counts twice or three times. A double root touches the axis without crossing it.</dd>
+        <dt>Change of variable</dt><dd><span class="mono">x = t − b/(3a)</span> removes the x² term, leaving <span class="mono">t³ + pt + q = 0</span> with only two parameters. At the end, we go back to x.</dd>
+        <dt>Discriminant</dt><dd><span class="mono">Δ = −(4p³ + 27q²)</span> gives the number of real roots without solving the equation.</dd>
+        <dt>Complex number</dt><dd><span class="mono">α + iβ</span> with <span class="mono">i² = −1</span>. The complex roots of a polynomial with real coefficients come in conjugate pairs <span class="mono">α ± iβ</span>.</dd>
+      </dl>
+      <dl class="defs fr">
+        <dt>Racine</dt><dd>Une valeur de x telle que f(x) = 0. Sur la courbe, c'est là où elle touche ou traverse l'axe horizontal.</dd>
+        <dt>Extremum</dt><dd>Un endroit où la courbe change de direction (bosse ou creux). La dérivée y vaut 0, pas f.</dd>
+        <dt>Racine double, triple</dt><dd>Une racine qui compte pour 2 ou 3. Une racine double touche l'axe sans le traverser.</dd>
+        <dt>Changement de variable</dt><dd><span class="mono">x = t − b/(3a)</span> supprime le terme en x² : il reste <span class="mono">t³ + pt + q = 0</span>, avec deux paramètres seulement. À la fin, on revient à x.</dd>
+        <dt>Discriminant</dt><dd><span class="mono">Δ = −(4p³ + 27q²)</span> donne le nombre de racines réelles sans résoudre l'équation.</dd>
+        <dt>Nombre complexe</dt><dd><span class="mono">α + iβ</span> avec <span class="mono">i² = −1</span>. Les racines complexes d'un polynôme à coefficients réels vont par paires conjuguées <span class="mono">α ± iβ</span>.</dd>
+      </dl>
+      <div class="tablewrap" style="max-height:none">
+        <table class="cases en">
+          <thead><tr><th>Δ</th><th>Roots</th><th>Method</th><th>Complex numbers in the computation?</th></tr></thead>
+          <tbody>
+            <tr><td>&gt; 0</td><td>3 real</td><td>bisection</td><td>Cardan would need them (√ of a negative): we avoid it</td></tr>
+            <tr><td>&lt; 0</td><td>1 real + 2 complex</td><td>Cardan</td><td>no: u and v are real, only the result is complex</td></tr>
+            <tr><td>= 0</td><td>simple + double, or triple</td><td>direct formulas</td><td>no</td></tr>
+          </tbody>
+        </table>
+        <table class="cases fr">
+          <thead><tr><th>Δ</th><th>Racines</th><th>Méthode</th><th>Complexes dans le calcul ?</th></tr></thead>
+          <tbody>
+            <tr><td>&gt; 0</td><td>3 réelles</td><td>dichotomie</td><td>Cardan en aurait besoin (√ d'un négatif) : on l'évite</td></tr>
+            <tr><td>&lt; 0</td><td>1 réelle + 2 complexes</td><td>Cardan</td><td>non : u et v sont réels, seul le résultat est complexe</td></tr>
+            <tr><td>= 0</td><td>simple + double, ou triple</td><td>formules directes</td><td>non</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel controls" data-aria-en="Settings" data-aria-fr="Réglages">
     <div class="groups" id="presets"></div>
-    <div class="row" id="rootsrow" role="group" aria-label="Choix de la racine">
-      <span class="label">Racine</span>
+    <div class="row" id="rootsrow" role="group" data-aria-en="Pick the root" data-aria-fr="Choix de la racine">
+      <span class="label"><span class="en">Root</span><span class="fr">Racine</span></span>
       <span id="roots" class="row" style="gap:8px"></span>
     </div>
     <div class="stepper" id="stepper">
-      <button class="btn" id="prev" type="button" aria-label="Tour précédent">◀</button>
-      <button class="btn" id="play" type="button">Lecture</button>
-      <button class="btn" id="next" type="button" aria-label="Tour suivant">▶</button>
-      <input id="step" type="range" min="0" max="25" value="1" aria-label="Numéro du tour">
+      <button class="btn" id="prev" type="button" data-aria-en="Previous step" data-aria-fr="Tour précédent">◀</button>
+      <button class="btn" id="play" type="button"></button>
+      <button class="btn" id="next" type="button" data-aria-en="Next step" data-aria-fr="Tour suivant">▶</button>
+      <input id="step" type="range" min="0" max="25" value="1" data-aria-en="Step number" data-aria-fr="Numéro du tour">
       <span class="count" id="count"></span>
     </div>
     <div class="row" id="optrow">
-      <label class="check"><input id="zoom" type="checkbox"> Zoom sur l'intervalle</label>
-      <span class="seg" role="group" aria-label="Nombre de tours"><span class="label">Tours max</span><span id="nsel" class="seg"></span></span>
+      <label class="check"><input id="zoom" type="checkbox"> <span class="en">Zoom on the interval</span><span class="fr">Zoom sur l'intervalle</span></label>
+      <span class="seg" role="group" data-aria-en="Number of steps" data-aria-fr="Nombre de tours"><span class="label"><span class="en">Max steps</span><span class="fr">Tours max</span></span><span id="nsel" class="seg"></span></span>
     </div>
   </section>
 
@@ -167,7 +233,7 @@
   <section class="panel explain" id="method" hidden></section>
 
   <section class="panel explain" id="quad" hidden>
-    <h2>À quoi correspondent les racines complexes ?</h2>
+    <h2><span class="en">What do the complex roots correspond to?</span><span class="fr">À quoi correspondent les racines complexes ?</span></h2>
     <div class="two">
       <div id="quadtext"></div>
       <div id="quadwrap"></div>
@@ -178,35 +244,38 @@
 
   <div class="twocol" id="twocol">
     <section class="panel">
-      <h2>L'intervalle est divisé par 2 à chaque tour</h2>
+      <h2><span class="en">The interval is halved at every step</span><span class="fr">L'intervalle est divisé par 2 à chaque tour</span></h2>
       <div id="convwrap"></div>
       <p class="note" id="convnote"></p>
     </section>
     <section class="panel">
-      <h2>Les tours, un par un</h2>
+      <h2><span class="en">The steps, one by one</span><span class="fr">Les tours, un par un</span></h2>
       <div class="tablewrap" id="tablewrap">
         <table>
-          <thead><tr><th>tour</th><th>lo</th><th>hi</th><th>mid</th><th>f(mid)</th><th>choix</th></tr></thead>
+          <thead><tr><th><span class="en">step</span><span class="fr">tour</span></th><th>lo</th><th>hi</th><th>mid</th><th>f(mid)</th><th><span class="en">choice</span><span class="fr">choix</span></th></tr></thead>
           <tbody id="tbody"></tbody>
         </table>
       </div>
-      <p class="note">Même test que dans le code : <span class="mono">(P(mid) &gt; 0) == (P(lo) &gt; 0)</span>. Ici lo, hi et mid sont des x ; dans ton code ce sont des t = x + b/(3a).</p>
+      <p class="note en">Same test as in the code: <span class="mono">(P(mid) &gt; 0) == (P(lo) &gt; 0)</span>. Here lo, hi and mid are x values; in your code they are t = x + b/(3a).</p>
+      <p class="note fr">Même test que dans le code : <span class="mono">(P(mid) &gt; 0) == (P(lo) &gt; 0)</span>. Ici lo, hi et mid sont des x ; dans ton code ce sont des t = x + b/(3a).</p>
     </section>
   </div>
 
   <section class="panel explain" id="plane">
-    <h2>Pourquoi on ne voit pas les racines complexes : le graphe complet a 4 dimensions</h2>
-    <p>Ta courbe place chaque point avec <b>2 nombres</b> : x et f(x). C'est pour ça qu'elle tient dans un plan.</p>
-    <p>Si on autorise x complexe, l'entrée demande 2 nombres (<span class="num">x = α + iβ</span>) et la sortie aussi (<span class="num">f(x) = u + iv</span>) : un point du graphe complet en demande <b>4</b>, (α, β, u, v). Impossible à dessiner. On garde donc seulement la <b>taille</b> du résultat, <span class="num">|f(x)| = √(u² + v²)</span>, coloriée au-dessus du plan des x complexes. Plus c'est foncé, plus |f| est proche de 0 : les racines sont au fond des creux, là où |f| = 0.</p>
+    <h2><span class="en">Why the complex roots are invisible: the full graph has 4 dimensions</span><span class="fr">Pourquoi on ne voit pas les racines complexes : le graphe complet a 4 dimensions</span></h2>
+    <p class="en">Your curve places each point with <b>2 numbers</b>: x and f(x). That is why it fits in a plane.</p>
+    <p class="fr">Ta courbe place chaque point avec <b>2 nombres</b> : x et f(x). C'est pour ça qu'elle tient dans un plan.</p>
+    <p class="en">If x may be complex, the input takes 2 numbers (<span class="num">x = α + iβ</span>) and so does the output (<span class="num">f(x) = u + iv</span>): a point of the full graph takes <b>4</b>, (α, β, u, v). It cannot be drawn. So we keep only the <b>size</b> of the result, <span class="num">|f(x)| = √(u² + v²)</span>, colored over the plane of complex x. The darker, the closer |f| is to 0: the roots sit at the bottom of the dips, where |f| = 0.</p>
+    <p class="fr">Si on autorise x complexe, l'entrée demande 2 nombres (<span class="num">x = α + iβ</span>) et la sortie aussi (<span class="num">f(x) = u + iv</span>) : un point du graphe complet en demande <b>4</b>, (α, β, u, v). Impossible à dessiner. On garde donc seulement la <b>taille</b> du résultat, <span class="num">|f(x)| = √(u² + v²)</span>, coloriée au-dessus du plan des x complexes. Plus c'est foncé, plus |f| est proche de 0 : les racines sont au fond des creux, là où |f| = 0.</p>
     <div class="two plane">
       <div>
-        <div id="planewrap"><canvas id="planecv" role="img" aria-label="Taille de f(x) sur le plan des x complexes"></canvas><div class="tip" id="planetip" hidden></div></div>
-        <div class="ramp"><span>|f| ≈ 0 (racine)</span><i></i><span>|f| grand</span><span style="margin-left:10px"><b></b> β = 0 : ta courbe</span></div>
+        <div id="planewrap"><canvas id="planecv" role="img" data-aria-en="Size of f(x) over the plane of complex x" data-aria-fr="Taille de f(x) sur le plan des x complexes"></canvas><div class="tip" id="planetip" hidden></div></div>
+        <div class="ramp"><span><span class="en">|f| ≈ 0 (root)</span><span class="fr">|f| ≈ 0 (racine)</span></span><i></i><span><span class="en">|f| large</span><span class="fr">|f| grand</span></span><span style="margin-left:10px"><b></b> <span class="en">β = 0: your curve</span><span class="fr">β = 0 : ta courbe</span></span></div>
       </div>
       <div id="planeside">
         <div id="slicewrap"></div>
         <div class="stepper">
-          <input id="beta" type="range" aria-label="Position de la tranche β">
+          <input id="beta" type="range" data-aria-en="Position of the β slice" data-aria-fr="Position de la tranche β">
           <span class="count" id="betaval"></span>
         </div>
         <div class="row" id="betabtns"></div>
@@ -214,6 +283,34 @@
       </div>
     </div>
     <p class="note" id="planenote"></p>
+  </section>
+
+  <section class="panel explain" aria-labelledby="code-title">
+    <h2 id="code-title"><span class="en">In the code</span><span class="fr">Dans le code</span></h2>
+    <div class="tablewrap" style="max-height:none">
+      <table class="cases code en">
+        <thead><tr><th>Case</th><th>Where</th><th>What the code does</th></tr></thead>
+        <tbody>
+          <tr><td>all</td><td>solve_deg3</td><td>computes p, q and Δ, then picks the branch from the sign of Δ</td></tr>
+          <tr><td>Δ = 0</td><td>|delta| &lt;= EPS</td><td>t = 0 if p = q = 0 (triple), otherwise 3q/p (simple) and −3q/(2p) (double)</td></tr>
+          <tr><td>Δ &lt; 0</td><td>delta &lt; 0</td><td>D, u = ∛(−q/2 + √D), v = ∛(−q/2 − √D), then u + v and −(u+v)/2 ± i·(√3/2)(u − v)</td></tr>
+          <tr><td>Δ &gt; 0</td><td>delta &gt; 0</td><td>m = √(−p/3), intervals [−2m, −m], [−m, m], [m, 2m], 62 steps each</td></tr>
+          <tr><td>back to x</td><td>root_formula</td><td>x = t − b/(3a), on the real part only</td></tr>
+        </tbody>
+      </table>
+      <table class="cases code fr">
+        <thead><tr><th>Cas</th><th>Où</th><th>Ce que fait le code</th></tr></thead>
+        <tbody>
+          <tr><td>tous</td><td>solve_deg3</td><td>calcule p, q et Δ, puis choisit la branche selon le signe de Δ</td></tr>
+          <tr><td>Δ = 0</td><td>|delta| &lt;= EPS</td><td>t = 0 si p = q = 0 (triple), sinon 3q/p (simple) et −3q/(2p) (double)</td></tr>
+          <tr><td>Δ &lt; 0</td><td>delta &lt; 0</td><td>D, u = ∛(−q/2 + √D), v = ∛(−q/2 − √D), puis u + v et −(u+v)/2 ± i·(√3/2)(u − v)</td></tr>
+          <tr><td>Δ &gt; 0</td><td>delta &gt; 0</td><td>m = √(−p/3), intervalles [−2m, −m], [−m, m], [m, 2m], 62 tours chacun</td></tr>
+          <tr><td>retour à x</td><td>root_formula</td><td>x = t − b/(3a), sur la partie réelle seulement</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note en">The program prints the same steps in verbose mode: <span class="mono">python -m srcs -v "X^3 - 8 = 0"</span>.</p>
+    <p class="note fr">Le programme affiche les mêmes étapes avec le mode verbose : <span class="mono">python -m srcs -v "X^3 - 8 = 0"</span>.</p>
   </section>
 </main>
 
@@ -244,13 +341,33 @@
     { a: 1, b: -6, c: 12, d: -8 }
   ];
   var GROUPS = [
-    { cls: 'three', title: 'Δ > 0 : trois racines réelles (dichotomie)' },
-    { cls: 'one', title: 'Δ < 0 : une racine réelle, deux complexes (Cardan)' },
-    { cls: 'multi', title: 'Δ = 0 : une ou deux racines distinctes (formules)' }
+    { cls: 'three', en: 'Δ > 0: three real roots (bisection)', fr: 'Δ > 0 : trois racines réelles (dichotomie)' },
+    { cls: 'one', en: 'Δ < 0: one real root, two complex (Cardan)', fr: 'Δ < 0 : une racine réelle, deux complexes (Cardan)' },
+    { cls: 'multi', en: 'Δ = 0: one or two distinct roots (formulas)', fr: 'Δ = 0 : une ou deux racines distinctes (formules)' }
   ];
 
+  /* ---------- language ---------- */
+  function initLang() {
+    var m = /[?&]lang=(en|fr)/.exec(location.search);
+    if (m) return m[1];
+    try { var v = localStorage.getItem('computor-lang'); if (v === 'en' || v === 'fr') return v; } catch (e) {}
+    return 'en';
+  }
+  function tr(en, fr) { return state.lang === 'fr' ? fr : en; }
+  function applyLang() {
+    document.documentElement.lang = state.lang;
+    document.title = tr('computorv1 — solving a cubic', 'computorv1 — résoudre le 3e degré');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-aria-en]'), function (el) {
+      el.setAttribute('aria-label', el.getAttribute('data-aria-' + state.lang));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === state.lang));
+    });
+    document.getElementById('play').textContent = state.timer ? 'Pause' : tr('Play', 'Lecture');
+  }
+
   var $ = function (id) { return document.getElementById(id); };
-  var state = { pi: 0, ri: 0, s: 1, n: 25, zoom: false, timer: null };
+  var state = { pi: 0, ri: 0, s: 1, n: 25, zoom: false, timer: null, lang: initLang() };
   var M = null;
 
   /* ---------- formatting ---------- */
@@ -383,7 +500,7 @@
     var sx = function (v) { return L + (v - xmin) / (xmax - xmin) * pw; };
     var sy = function (v) { return T + (ymax - v) / (ymax - ymin) * ph; };
 
-    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Courbe du polynôme">';
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + tr('Polynomial curve', 'Courbe du polynôme') + '">';
     s += '<defs><clipPath id="clip"><rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
 
     var tx = ticks(xmin, xmax, w < 520 ? 4 : 8), ty = ticks(ymin, ymax, 6);
@@ -397,7 +514,7 @@
     });
     s += '<text x="' + L + '" y="' + (T - 10) + '">f(x)</text>';
     s += '<text x="' + (L + pw) + '" y="' + (T + ph + 30) + '" text-anchor="end">x</text>';
-    if (M.cls === 'one') s += '<text x="' + (L + pw) + '" y="' + (T - 10) + '" text-anchor="end">+ 2 racines complexes (hors du graphique)</text>';
+    if (M.cls === 'one') s += '<text x="' + (L + pw) + '" y="' + (T - 10) + '" text-anchor="end">' + tr('+ 2 complex roots (off the chart)', '+ 2 racines complexes (hors du graphique)') + '</text>';
 
     s += '<g clip-path="url(#clip)">';
     if (three) {
@@ -495,7 +612,7 @@
     var L = 44, Rm = 12, T = 14, B = 30, pw = w - L - Rm, ph = h - T - B;
     var sx = function (v) { return L + (v - xmin) / (xmax - xmin) * pw; };
     var sy = function (v) { return T + (ymax - v) / (ymax - ymin) * ph; };
-    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Parabole du facteur du second degré, qui ne coupe pas l\'axe">';
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + tr('Parabola of the quadratic factor, which never crosses the axis', 'Parabole du facteur du second degré, qui ne coupe pas l\'axe') + '">';
     var tx = ticks(xmin, xmax, w < 420 ? 4 : 6), ty = ticks(ymin, ymax, 4);
     tx.vals.forEach(function (v) {
       s += '<line x1="' + sx(v) + '" x2="' + sx(v) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--grid)"/>';
@@ -513,7 +630,7 @@
     s += '<line x1="' + sx(e.xv) + '" x2="' + sx(e.xv) + '" y1="' + sy(0) + '" y2="' + sy(e.hv) + '" stroke="var(--c3)" stroke-width="4" stroke-linecap="round"/>';
     s += '<circle cx="' + sx(e.xv) + '" cy="' + sy(e.hv) + '" r="5" fill="var(--c3)"/>';
     var up = e.hv > 0;
-    s += '<text class="halo strong" x="' + (sx(e.xv) + 8) + '" y="' + (sy(e.hv) + (up ? -8 : 16)) + '">sommet ' + fx(e.hv, 3) + '</text>';
+    s += '<text class="halo strong" x="' + (sx(e.xv) + 8) + '" y="' + (sy(e.hv) + (up ? -8 : 16)) + '">' + tr('vertex ', 'sommet ') + fx(e.hv, 3) + '</text>';
     s += '<text class="halo" x="' + (sx(e.xv) + 8) + '" y="' + (sy(0) + (up ? 16 : -8)) + '">Re = ' + fx(e.xv, 3) + '</text>';
     s += '<text x="' + L + '" y="' + (T + 10) + '">q(x)</text>';
     s += '</svg>';
@@ -531,7 +648,7 @@
     var sx = function (i) { return L + i / n * pw; };
     var sy = function (v) { return T + (top - v) / (top - bot) * ph; };
     var stepE = top - bot > 12 ? 3 : 1;
-    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Largeur de l\'intervalle selon le tour">';
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + tr('Interval width per step', 'Largeur de l\'intervalle selon le tour') + '">';
     var e, i;
     for (e = top; e >= bot; e -= stepE) {
       s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(e) + '" y2="' + sy(e) + '" stroke="var(--grid)"/>';
@@ -540,16 +657,16 @@
     for (var t = 0; t <= n; t += (n > 30 ? 10 : 5)) {
       s += '<text x="' + sx(t) + '" y="' + (T + ph + 16) + '" text-anchor="middle">' + t + '</text>';
     }
-    s += '<text x="' + (L + pw) + '" y="' + (T + ph + 28) + '" text-anchor="end">tour</text>';
+    s += '<text x="' + (L + pw) + '" y="' + (T + ph + 28) + '" text-anchor="end">' + tr('step', 'tour') + '</text>';
     var thr = Math.log10(5e-7);
     if (thr <= top && thr >= bot) {
       s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(thr) + '" y2="' + sy(thr) + '" stroke="var(--axis)" stroke-dasharray="4 4"/>';
-      s += '<text class="halo" x="' + (L + pw - 4) + '" y="' + (sy(thr) - 6) + '" text-anchor="end">6 décimales affichées</text>';
+      s += '<text class="halo" x="' + (L + pw - 4) + '" y="' + (sy(thr) - 6) + '" text-anchor="end">' + tr('6 decimals shown', '6 décimales affichées') + '</text>';
     }
     var fl = Math.log10(2.2e-16 * Math.max(1, Math.abs(est(R, n))));
     if (fl >= bot && fl <= top) {
       s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(fl) + '" y2="' + sy(fl) + '" stroke="var(--axis)" stroke-dasharray="1 4"/>';
-      s += '<text class="halo" x="' + (L + pw - 4) + '" y="' + (sy(fl) + 14) + '" text-anchor="end">limite du float</text>';
+      s += '<text class="halo" x="' + (L + pw - 4) + '" y="' + (sy(fl) + 14) + '" text-anchor="end">' + tr('float limit', 'limite du float') + '</text>';
     }
     var d = '';
     for (i = 0; i <= n; i++) d += (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(lg(widthAt(R, i))).toFixed(1);
@@ -563,11 +680,13 @@
     var n6 = 0;
     for (i = 1; i <= n; i++) { if (widthAt(R, i) < 5e-7) { n6 = i; break; } }
     var w0 = widthAt(R, 0), wn = widthAt(R, n), need = Math.ceil(Math.log(w0 / 5e-7) / Math.LN2);
-    var msg = 'Largeur de départ ' + num(fw(w0)) + ', divisée par 2 à chaque tour. ';
+    var msg = tr('Starting width ', 'Largeur de départ ') + num(fw(w0)) + tr(', halved at every step. ', ', divisée par 2 à chaque tour. ');
     if (n6) {
-      msg += 'Avec ' + num(n) + ' tours elle vaut ' + num(fw(wn)) + ' : 6 décimales sûres dès le tour ' + num(n6) + '.';
+      msg += tr('With ' + num(n) + ' steps it is ' + num(fw(wn)) + ': 6 reliable decimals from step ' + num(n6) + '.',
+               'Avec ' + num(n) + ' tours elle vaut ' + num(fw(wn)) + ' : 6 décimales sûres dès le tour ' + num(n6) + '.');
     } else {
-      msg += '<b>Avec ' + n + ' tours elle vaut encore ' + num(fw(wn)) + ' : ce n\'est pas assez pour 6 décimales.</b> Il faut au moins ' + num(need) + ' tours (' + num('log₂(largeur / 5e-7)') + ') ; l\'échelle des racines compte.';
+      msg += tr('<b>With ' + n + ' steps it is still ' + num(fw(wn)) + ': not enough for 6 decimals.</b> You need at least ' + num(need) + ' steps (' + num('log₂(width / 5e-7)') + '); the scale of the roots matters.',
+               '<b>Avec ' + n + ' tours elle vaut encore ' + num(fw(wn)) + ' : ce n\'est pas assez pour 6 décimales.</b> Il faut au moins ' + num(need) + ' tours (' + num('log₂(largeur / 5e-7)') + ') ; l\'échelle des racines compte.');
     }
     $('convnote').innerHTML = msg;
   }
@@ -575,16 +694,20 @@
   /* ---------- text panels ---------- */
   function renderCase() {
     var txt = {
-      three: ['Δ > 0', 'Trois racines réelles distinctes. Les extrema ±m (pointillés) séparent la courbe en trois morceaux où le signe change une seule fois : un intervalle par racine, donc trois dichotomies.'],
-      one: ['Δ < 0', 'Une seule racine réelle : la courbe ne coupe l\'axe qu\'une fois. Les deux autres racines sont complexes conjuguées. Cardan donne les trois, sans dichotomie.'],
-      double: ['Δ = 0', 'Deux solutions distinctes : une racine simple et une racine double (la courbe touche l\'axe sans le traverser, elle compte pour deux). Formules directes : t = 3q/p et t = −3q/(2p).'],
-      triple: ['Δ = 0', 'Une seule solution, triple (p = q = 0) : la courbe traverse l\'axe en s\'aplatissant. Formule directe : x = −b/(3a).']
+      three: ['Δ > 0', tr('Three distinct real roots. The extrema ±m (dashed) split the curve into three pieces where the sign changes exactly once: one interval per root, so three bisections.',
+                         'Trois racines réelles distinctes. Les extrema ±m (pointillés) séparent la courbe en trois morceaux où le signe change une seule fois : un intervalle par racine, donc trois dichotomies.')],
+      one: ['Δ < 0', tr('Only one real root: the curve crosses the axis once. The other two roots are complex conjugates. Cardan gives all three, no bisection needed.',
+                       'Une seule racine réelle : la courbe ne coupe l\'axe qu\'une fois. Les deux autres racines sont complexes conjuguées. Cardan donne les trois, sans dichotomie.')],
+      double: ['Δ = 0', tr('Two distinct solutions: a simple root and a double root (the curve touches the axis without crossing it, it counts twice). Direct formulas: t = 3q/p and t = −3q/(2p).',
+                          'Deux solutions distinctes : une racine simple et une racine double (la courbe touche l\'axe sans le traverser, elle compte pour deux). Formules directes : t = 3q/p et t = −3q/(2p).')],
+      triple: ['Δ = 0', tr('A single solution, triple (p = q = 0): the curve crosses the axis while flattening out. Direct formula: x = −b/(3a).',
+                          'Une seule solution, triple (p = q = 0) : la courbe traverse l\'axe en s\'aplatissant. Formule directe : x = −b/(3a).')]
     }[M.cls];
     $('case').innerHTML = '<span class="badge">' + txt[0] + '</span><p>' + txt[1] + '</p>';
     var pr = M.pr;
     $('params').innerHTML =
       '<span><b>P(x)</b>' + polyStr(pr) + '</span>' +
-      '<span><b>sens</b>' + (M.a > 0 ? 'monte à droite' : 'descend à droite') + '</span>' +
+      '<span><b>' + tr('direction', 'sens') + '</b>' + (M.a > 0 ? tr('rises to the right', 'monte à droite') : tr('falls to the right', 'descend à droite')) + '</span>' +
       '<span><b>p</b>' + fp(M.p) + '</span><span><b>q</b>' + fp(M.q) + '</span>' +
       '<span><b>Δ</b>' + (Math.abs(M.delta) < 1e-9 ? '0' : fp(M.delta)) + '</span>' +
       (M.m > 0 ? '<span><b>m</b>√(−p/3) = ' + fp(M.m) + '</span>' : '') +
@@ -593,59 +716,66 @@
   function solRow(k, v, n) { return '<span class="k">' + k + '</span><span class="v">' + v + (n ? ' <span class="n">' + n + '</span>' : '') + '</span>'; }
   function renderSolutions() {
     var n = state.n, e = M.e, rows = '', f = M.f, title, foot = '';
-    var res = function (x) { return 'résidu ' + fp(f(x)); };
+    var res = function (x) { return tr('residual ', 'résidu ') + fp(f(x)); };
     if (M.cls === 'three') {
-      title = 'Trois solutions réelles, après ' + n + ' tours';
-      M.runs.forEach(function (r, k) { var x = est(r, n); rows += solRow(XS[k], fx(x), 'dans ' + r.name + ' · ' + res(x)); });
-      foot = 'Le résidu est la valeur de a·x³ + b·x² + c·x + d à la racine trouvée : il doit être proche de 0.';
+      title = tr('Three real solutions, after ' + n + ' steps', 'Trois solutions réelles, après ' + n + ' tours');
+      M.runs.forEach(function (r, k) { var x = est(r, n); rows += solRow(XS[k], fx(x), tr('in ', 'dans ') + r.name + ' · ' + res(x)); });
+      foot = tr('The residual is a·x³ + b·x² + c·x + d at the root found: it should be close to 0.',
+               'Le résidu est la valeur de a·x³ + b·x² + c·x + d à la racine trouvée : il doit être proche de 0.');
     } else if (M.cls === 'one') {
-      title = 'Une solution réelle et deux complexes';
-      rows += solRow('x₁', fx(e.xr), 'réelle · ' + res(e.xr));
-      rows += solRow('x₂', fx(e.re) + ' + i' + fx(e.im), 'complexe');
-      rows += solRow('x₃', fx(e.re) + ' − i' + fx(e.im), 'complexe conjuguée');
+      title = tr('One real solution and two complex ones', 'Une solution réelle et deux complexes');
+      rows += solRow('x₁', fx(e.xr), tr('real', 'réelle') + ' · ' + res(e.xr));
+      rows += solRow('x₂', fx(e.re) + ' + i' + fx(e.im), tr('complex', 'complexe'));
+      rows += solRow('x₃', fx(e.re) + ' − i' + fx(e.im), tr('complex conjugate', 'complexe conjuguée'));
     } else if (M.cls === 'double') {
-      title = 'Deux solutions distinctes';
-      rows += solRow('x₁', fx(e.xs), 'racine simple · ' + res(e.xs));
-      rows += solRow('x₂', fx(e.xd), 'racine double (compte pour 2) · ' + res(e.xd));
-      foot = 'Un polynôme du 3e degré a toujours 3 racines en comptant les multiplicités : 1 + 2. Comme dans ton programme, on affiche les solutions distinctes.';
+      title = tr('Two distinct solutions', 'Deux solutions distinctes');
+      rows += solRow('x₁', fx(e.xs), tr('simple root', 'racine simple') + ' · ' + res(e.xs));
+      rows += solRow('x₂', fx(e.xd), tr('double root (counts twice)', 'racine double (compte pour 2)') + ' · ' + res(e.xd));
+      foot = tr('A cubic always has 3 roots counted with multiplicity: here 1 + 2. Like your program, we print the distinct solutions.',
+               'Un polynôme du 3e degré a toujours 3 racines en comptant les multiplicités : 1 + 2. Comme dans ton programme, on affiche les solutions distinctes.');
     } else {
-      title = 'Une solution';
-      rows += solRow('x₁', fx(e.xt), 'racine triple (compte pour 3) · ' + res(e.xt));
-      foot = 'Une seule solution distincte, de multiplicité 3.';
+      title = tr('One solution', 'Une solution');
+      rows += solRow('x₁', fx(e.xt), tr('triple root (counts three times)', 'racine triple (compte pour 3)') + ' · ' + res(e.xt));
+      foot = tr('A single distinct solution, with multiplicity 3.', 'Une seule solution distincte, de multiplicité 3.');
     }
     $('solutions').innerHTML = '<h2>' + title + '</h2><div class="sol">' + rows + '</div>' + (foot ? '<p class="foot">' + foot + '</p>' : '');
   }
   function renderMethod() {
     var e = M.e, h = '', sh = (M.shift < 0 ? '− ' : '+ ') + fp(Math.abs(M.shift));
+    var and = tr(' and ', ' et ');
     if (M.cls === 'one') {
-      h += '<h2>Cardan, étape par étape</h2><ol>';
-      h += '<li>On se ramène à ' + num('t³ + pt + q = 0') + ' avec ' + num('x = t ' + sh) + '. Ici ' + num('p = ' + fp(M.p)) + ' et ' + num('q = ' + fp(M.q)) + '.</li>';
-      h += '<li>' + num('Δ = −(4p³ + 27q²) = ' + fp(M.delta)) + ' est négatif : une seule racine réelle.</li>';
-      h += '<li>' + num('D = q²/4 + p³/27 = ' + fp(e.D)) + ', puis ' + num('u = ∛(−q/2 + √D) = ' + fp(e.u)) + ' et ' + num('v = ∛(−q/2 − √D) = ' + fp(e.v)) + '. Contrôle : ' + num('u·v = ' + fp(e.u * e.v)) + ' doit valoir ' + num('−p/3 = ' + fp(-M.p / 3)) + '.</li>';
-      h += '<li>Racine réelle : ' + num('t = u + v = ' + fp(e.t1)) + ', donc ' + num('x₁ = t ' + sh + ' = ' + fx(e.xr)) + '.</li>';
-      h += '<li>Racines complexes : partie réelle ' + num('−(u+v)/2 ' + sh + ' = ' + fx(e.re)) + ', partie imaginaire ' + num('(√3/2)(u − v) = ' + fx(e.im)) + '. Le décalage ' + num(sh) + ' est un nombre réel : il ne s\'ajoute qu\'à la partie réelle.</li>';
+      h += '<h2>' + tr('Cardan, step by step', 'Cardan, étape par étape') + '</h2><ol>';
+      h += '<li>' + tr('Reduce to ', 'On se ramène à ') + num('t³ + pt + q = 0') + tr(' with ', ' avec ') + num('x = t ' + sh) + tr('. Here ', '. Ici ') + num('p = ' + fp(M.p)) + and + num('q = ' + fp(M.q)) + '.</li>';
+      h += '<li>' + num('Δ = −(4p³ + 27q²) = ' + fp(M.delta)) + tr(' is negative: a single real root.', ' est négatif : une seule racine réelle.') + '</li>';
+      h += '<li>' + num('D = q²/4 + p³/27 = ' + fp(e.D)) + tr(', then ', ', puis ') + num('u = ∛(−q/2 + √D) = ' + fp(e.u)) + and + num('v = ∛(−q/2 − √D) = ' + fp(e.v)) + tr('. Check: ', '. Contrôle : ') + num('u·v = ' + fp(e.u * e.v)) + tr(' should equal ', ' doit valoir ') + num('−p/3 = ' + fp(-M.p / 3)) + '.</li>';
+      h += '<li>' + tr('Real root: ', 'Racine réelle : ') + num('t = u + v = ' + fp(e.t1)) + tr(', so ', ', donc ') + num('x₁ = t ' + sh + ' = ' + fx(e.xr)) + '.</li>';
+      h += '<li>' + tr('Complex roots: real part ', 'Racines complexes : partie réelle ') + num('−(u+v)/2 ' + sh + ' = ' + fx(e.re)) + tr(', imaginary part ', ', partie imaginaire ') + num('(√3/2)(u − v) = ' + fx(e.im)) + tr('. The shift ', '. Le décalage ') + num(sh) + tr(' is a real number: it only applies to the real part.', ' est un nombre réel : il ne s\'ajoute qu\'à la partie réelle.') + '</li>';
       h += '</ol>';
     } else if (M.cls === 'double') {
-      h += '<h2>Formules directes pour Δ = 0</h2><ol>';
-      h += '<li>' + num('p = ' + fp(M.p)) + ' et ' + num('q = ' + fp(M.q)) + ' donnent ' + num('Δ = 0') + ' : le polynôme a une racine multiple.</li>';
-      h += '<li>Racine simple : ' + num('t = 3q/p = ' + fp(e.ts)) + ', donc ' + num('x₁ = t ' + sh + ' = ' + fx(e.xs)) + '.</li>';
-      h += '<li>Racine double : ' + num('t = −3q/(2p) = ' + fp(e.td)) + ', donc ' + num('x₂ = t ' + sh + ' = ' + fx(e.xd)) + '.</li>';
-      h += '</ol><p class="note">La courbe touche l\'axe en x₂ puis repart du même côté : f ne change pas de signe, donc une dichotomie ne pourrait pas encadrer cette racine. Les formules sont le bon outil ici.</p>';
+      h += '<h2>' + tr('Direct formulas for Δ = 0', 'Formules directes pour Δ = 0') + '</h2><ol>';
+      h += '<li>' + num('p = ' + fp(M.p)) + and + num('q = ' + fp(M.q)) + tr(' give ', ' donnent ') + num('Δ = 0') + tr(': the polynomial has a multiple root.', ' : le polynôme a une racine multiple.') + '</li>';
+      h += '<li>' + tr('Simple root: ', 'Racine simple : ') + num('t = 3q/p = ' + fp(e.ts)) + tr(', so ', ', donc ') + num('x₁ = t ' + sh + ' = ' + fx(e.xs)) + '.</li>';
+      h += '<li>' + tr('Double root: ', 'Racine double : ') + num('t = −3q/(2p) = ' + fp(e.td)) + tr(', so ', ', donc ') + num('x₂ = t ' + sh + ' = ' + fx(e.xd)) + '.</li>';
+      h += '</ol><p class="note">' + tr('The curve touches the axis at x₂ and goes back on the same side: f does not change sign, so a bisection could not bracket this root. The formulas are the right tool here.',
+                                       'La courbe touche l\'axe en x₂ puis repart du même côté : f ne change pas de signe, donc une dichotomie ne pourrait pas encadrer cette racine. Les formules sont le bon outil ici.') + '</p>';
     } else {
-      h += '<h2>Formule directe pour p = q = 0</h2><ol>';
-      h += '<li>' + num('p = ' + fp(M.p)) + ' et ' + num('q = ' + fp(M.q)) + ' : l\'équation réduite est ' + num('t³ = 0') + ', donc ' + num('t = 0') + '.</li>';
-      h += '<li>' + num('x = t ' + sh + ' = ' + fx(e.xt)) + '. C\'est la seule solution, de multiplicité 3.</li>';
+      h += '<h2>' + tr('Direct formula for p = q = 0', 'Formule directe pour p = q = 0') + '</h2><ol>';
+      h += '<li>' + num('p = ' + fp(M.p)) + and + num('q = ' + fp(M.q)) + tr(': the reduced equation is ', ' : l\'équation réduite est ') + num('t³ = 0') + tr(', so ', ', donc ') + num('t = 0') + '.</li>';
+      h += '<li>' + num('x = t ' + sh + ' = ' + fx(e.xt)) + tr('. It is the only solution, with multiplicity 3.', '. C\'est la seule solution, de multiplicité 3.') + '</li>';
       h += '</ol>';
     }
     $('method').innerHTML = h;
   }
   function renderQuad() {
-    var e = M.e, a = M.a, sgn = e.hv > 0 ? 'au-dessus' : 'en dessous';
-    var h = '<p>Un polynôme du 3e degré se factorise en ' + num('f(x) = (x − x₁) · q(x)') + ', avec ici ' + num('q(x) = ' + fp(a) + 'x² ' + (e.beta < 0 ? '− ' : '+ ') + fp(Math.abs(e.beta)) + 'x ' + (e.gamma < 0 ? '− ' : '+ ') + fp(Math.abs(e.gamma))) + '.</p>';
-    h += '<p>La courbe de f coupe l\'axe en <b>x₁</b> seulement : c\'est là que le premier facteur s\'annule. Le facteur q est une parabole dont le sommet est <b>' + sgn + ' de l\'axe</b>, à la hauteur ' + num(fx(e.hv, 4)) + ' : elle ne le touche jamais, donc q n\'a aucune racine réelle.</p>';
-    h += '<p>Les racines complexes sont les deux nombres qui annulent quand même q, une fois qu\'on autorise ' + num('i² = −1') + '. En écrivant ' + num('q(x) = a(x − xᵥ)² + h') + ', on lit :</p>';
+    var e = M.e, a = M.a, up = e.hv > 0;
+    var qx = num('q(x) = ' + fp(a) + 'x² ' + (e.beta < 0 ? '− ' : '+ ') + fp(Math.abs(e.beta)) + 'x ' + (e.gamma < 0 ? '− ' : '+ ') + fp(Math.abs(e.gamma)));
+    var h = '<p>' + tr('A cubic factors as ', 'Un polynôme du 3e degré se factorise en ') + num('f(x) = (x − x₁) · q(x)') + tr(', here with ', ', avec ici ') + qx + '.</p>';
+    h += '<p>' + tr('The curve of f crosses the axis at <b>x₁</b> only: that is where the first factor vanishes. The factor q is a parabola whose vertex is <b>' + (up ? 'above' : 'below') + ' the axis</b>, at height ' + num(fx(e.hv, 4)) + ': it never touches it, so q has no real root.',
+                   'La courbe de f coupe l\'axe en <b>x₁</b> seulement : c\'est là que le premier facteur s\'annule. Le facteur q est une parabole dont le sommet est <b>' + (up ? 'au-dessus' : 'en dessous') + ' de l\'axe</b>, à la hauteur ' + num(fx(e.hv, 4)) + ' : elle ne le touche jamais, donc q n\'a aucune racine réelle.') + '</p>';
+    h += '<p>' + tr('The complex roots are the two numbers that still make q vanish, once we allow ', 'Les racines complexes sont les deux nombres qui annulent quand même q, une fois qu\'on autorise ') + num('i² = −1') + tr('. Writing ', '. En écrivant ') + num('q(x) = a(x − xᵥ)² + h') + tr(', we read:', ', on lit :') + '</p>';
     h += '<p>' + num('x₂,₃ = ' + fx(e.xv, 4) + ' ± i·√(h/a) = ' + fx(e.xv, 4) + ' ± i·' + fx(e.im, 4)) + '</p>';
-    h += '<p class="note">La partie réelle est l\'axe de symétrie de la parabole. La partie imaginaire mesure à quel point le sommet est loin de l\'axe : si on le rapprochait jusqu\'à le poser dessus (h = 0), elle deviendrait nulle et on aurait une racine double réelle, c\'est-à-dire le passage de Δ < 0 à Δ = 0 puis Δ > 0. Elles viennent toujours par paires conjuguées parce que les coefficients sont réels. C\'est le même calcul que ton ' + num('solve_deg2') + ' pour Δ < 0 ; on retrouve ici les valeurs de Cardan : ' + num(fx(e.re, 4) + ' ± i' + fx(e.im, 4)) + '.</p>';
+    h += '<p class="note">' + tr('The real part is the axis of symmetry of the parabola. The imaginary part measures how far the vertex is from the axis: lower the vertex onto the axis (h = 0) and it becomes 0, giving a real double root — the move from Δ < 0 to Δ = 0, then Δ > 0. They always come in conjugate pairs because the coefficients are real. It is the same computation as your ' + num('solve_deg2') + ' for Δ < 0, and it gives back Cardan\'s values: ' + num(fx(e.re, 4) + ' ± i' + fx(e.im, 4)) + '.',
+                               'La partie réelle est l\'axe de symétrie de la parabole. La partie imaginaire mesure à quel point le sommet est loin de l\'axe : si on le rapprochait jusqu\'à le poser dessus (h = 0), elle deviendrait nulle et on aurait une racine double réelle, c\'est-à-dire le passage de Δ < 0 à Δ = 0 puis Δ > 0. Elles viennent toujours par paires conjuguées parce que les coefficients sont réels. C\'est le même calcul que ton ' + num('solve_deg2') + ' pour Δ < 0 ; on retrouve ici les valeurs de Cardan : ' + num(fx(e.re, 4) + ' ± i' + fx(e.im, 4)) + '.') + '</p>';
     $('quadtext').innerHTML = h;
   }
   function renderExplain() {
@@ -653,22 +783,26 @@
     var st = s >= 1 ? R.st[s - 1] : null;
     if (!st) {
       var fl0 = M.f(R.lo0), fh0 = M.f(R.hi0);
-      h += '<h2>Départ : on encadre la racine</h2>';
-      h += '<p>' + num('lo = ' + fx(R.lo0)) + ' et ' + num('hi = ' + fx(R.hi0)) + '. f(lo) = ' + num(fp(fl0)) + ' (' + sgHtml(fl0) + ') et f(hi) = ' + num(fp(fh0)) + ' (' + sgHtml(fh0) + ') ont des signes opposés.</p>';
-      h += '<p class="verdict">La courbe est continue : elle ne peut pas passer d\'un côté à l\'autre de l\'axe sans le traverser. Il y a donc au moins une racine entre ' + num('lo') + ' et ' + num('hi') + '. C\'est l\'invariant que la boucle conserve à chaque tour.</p>';
+      h += '<h2>' + tr('Start: bracket the root', 'Départ : on encadre la racine') + '</h2>';
+      h += '<p>' + num('lo = ' + fx(R.lo0)) + tr(' and ', ' et ') + num('hi = ' + fx(R.hi0)) + '. f(lo) = ' + num(fp(fl0)) + ' (' + sgHtml(fl0) + ')' + tr(' and ', ' et ') + 'f(hi) = ' + num(fp(fh0)) + ' (' + sgHtml(fh0) + ')' + tr(' have opposite signs.', ' ont des signes opposés.') + '</p>';
+      h += '<p class="verdict">' + tr('The curve is continuous: it cannot go from one side of the axis to the other without crossing it. So there is at least one root between ' + num('lo') + ' and ' + num('hi') + '. This is the invariant the loop keeps at every step.',
+                                     'La courbe est continue : elle ne peut pas passer d\'un côté à l\'autre de l\'axe sans le traverser. Il y a donc au moins une racine entre ' + num('lo') + ' et ' + num('hi') + '. C\'est l\'invariant que la boucle conserve à chaque tour.') + '</p>';
     } else {
-      h += '<h2>Tour ' + s + ' sur ' + state.n + '</h2>';
-      h += '<p>L\'intervalle est ' + num('[' + fx(st.lo, 8) + ' ; ' + fx(st.hi, 8) + ']') + ', avec f(lo) ' + sgHtml(st.flo) + ' et f(hi) ' + sgHtml(st.fhi) + '. Le milieu est ' + num('mid = ' + fx(st.mid, 8)) + ' et f(mid) = ' + num(fp(st.fm)) + ' (' + sgHtml(st.fm) + ').</p>';
+      h += '<h2>' + tr('Step ' + s + ' of ' + state.n, 'Tour ' + s + ' sur ' + state.n) + '</h2>';
+      h += '<p>' + tr('The interval is ', 'L\'intervalle est ') + num('[' + fx(st.lo, 8) + ' ; ' + fx(st.hi, 8) + ']') + tr(', with f(lo) ', ', avec f(lo) ') + sgHtml(st.flo) + tr(' and f(hi) ', ' et f(hi) ') + sgHtml(st.fhi) + tr('. The midpoint is ', '. Le milieu est ') + num('mid = ' + fx(st.mid, 8)) + tr(' and f(mid) = ', ' et f(mid) = ') + num(fp(st.fm)) + ' (' + sgHtml(st.fm) + ').</p>';
       if (st.same) {
-        h += '<p class="verdict"><b>f(mid) et f(lo) ont le même signe.</b> Entre ' + num('lo') + ' et ' + num('mid') + ' la courbe reste du même côté de l\'axe, donc elle ne le traverse pas (elle est continue). Le changement de signe, et la racine avec, se trouve forcément dans ' + num('[mid, hi]') + '. On garde cette moitié : ' + num('lo = mid') + '.</p>';
+        h += '<p class="verdict">' + tr('<b>f(mid) and f(lo) have the same sign.</b> Between ' + num('lo') + ' and ' + num('mid') + ' the curve stays on the same side of the axis, so it does not cross it (it is continuous). The sign change, and the root with it, must be in ' + num('[mid, hi]') + '. We keep that half: ' + num('lo = mid') + '.',
+                                       '<b>f(mid) et f(lo) ont le même signe.</b> Entre ' + num('lo') + ' et ' + num('mid') + ' la courbe reste du même côté de l\'axe, donc elle ne le traverse pas (elle est continue). Le changement de signe, et la racine avec, se trouve forcément dans ' + num('[mid, hi]') + '. On garde cette moitié : ' + num('lo = mid') + '.') + '</p>';
       } else {
-        h += '<p class="verdict"><b>f(mid) et f(lo) ont des signes différents.</b> La courbe change de côté entre ' + num('lo') + ' et ' + num('mid') + ', donc elle traverse l\'axe dans ' + num('[lo, mid]') + '. On garde cette moitié : ' + num('hi = mid') + '.</p>';
+        h += '<p class="verdict">' + tr('<b>f(mid) and f(lo) have different signs.</b> The curve changes side between ' + num('lo') + ' and ' + num('mid') + ', so it crosses the axis in ' + num('[lo, mid]') + '. We keep that half: ' + num('hi = mid') + '.',
+                                       '<b>f(mid) et f(lo) ont des signes différents.</b> La courbe change de côté entre ' + num('lo') + ' et ' + num('mid') + ', donc elle traverse l\'axe dans ' + num('[lo, mid]') + '. On garde cette moitié : ' + num('hi = mid') + '.') + '</p>';
       }
-      h += '<p>Nouvel intervalle : ' + num('[' + fx(st.nlo, 8) + ' ; ' + fx(st.nhi, 8) + ']') + ', largeur ' + num(fw(widthAt(R, s))) + '.</p>';
+      h += '<p>' + tr('New interval: ', 'Nouvel intervalle : ') + num('[' + fx(st.nlo, 8) + ' ; ' + fx(st.nhi, 8) + ']') + tr(', width ', ', largeur ') + num(fw(widthAt(R, s))) + '.</p>';
     }
     var x = est(R, s);
-    h += '<p class="est">Estimation : x ≈ ' + num(fx(x, 8)) + ' ; résidu a·x³+b·x²+c·x+d ≈ ' + num(fp(M.f(x))) + '.' +
-      (M.a < 0 ? ' Ici a &lt; 0 : tous les signes de f sont inversés par rapport au polynôme monique de ton code, mais la comparaison « même signe » donne les mêmes choix.' : '') + '</p>';
+    h += '<p class="est">' + tr('Estimate: x ≈ ', 'Estimation : x ≈ ') + num(fx(x, 8)) + tr('; residual a·x³+b·x²+c·x+d ≈ ', ' ; résidu a·x³+b·x²+c·x+d ≈ ') + num(fp(M.f(x))) + '.' +
+      (M.a < 0 ? tr(' Here a &lt; 0: every sign of f is flipped compared to the monic polynomial of your code, but the “same sign” test makes the same choices.',
+                   ' Ici a &lt; 0 : tous les signes de f sont inversés par rapport au polynôme monique de ton code, mais la comparaison « même signe » donne les mêmes choix.') : '') + '</p>';
     $('explain').innerHTML = h;
   }
   function renderTable() {
@@ -677,22 +811,22 @@
       var r = R.st[i - 1];
       rows += '<tr' + (i === state.s ? ' class="cur"' : '') + '><td>' + i + '</td><td>' + fx(r.lo, 6) + '</td><td>' + fx(r.hi, 6) + '</td><td>' + fx(r.mid, 6) + '</td><td>' + fp(r.fm) + '</td><td>' + (r.same ? 'lo = mid' : 'hi = mid') + '</td></tr>';
     }
-    $('tbody').innerHTML = rows || '<tr><td colspan="6" style="text-align:left;color:var(--muted)">Aucun tour pour l\'instant.</td></tr>';
+    $('tbody').innerHTML = rows || '<tr><td colspan="6" style="text-align:left;color:var(--muted)">' + tr('No step yet.', 'Aucun tour pour l\'instant.') + '</td></tr>';
     var tw = $('tablewrap'); tw.scrollTop = tw.scrollHeight;
   }
   function renderLegend() {
     var c = 'var(--c1)', items = [];
-    items.push('<span><svg width="22" height="10"><path d="M1 8 C8 -4 14 14 21 2" fill="none" stroke="var(--curve)" stroke-width="2.4"/></svg>courbe de f(x)</span>');
-    items.push('<span><svg width="22" height="14"><path d="M11 1L17 7L11 13L5 7Z" fill="var(--surface)" stroke="' + c + '" stroke-width="2"/></svg>racine réelle</span>');
+    items.push('<span><svg width="22" height="10"><path d="M1 8 C8 -4 14 14 21 2" fill="none" stroke="var(--curve)" stroke-width="2.4"/></svg>' + tr('curve of f(x)', 'courbe de f(x)') + '</span>');
+    items.push('<span><svg width="22" height="14"><path d="M11 1L17 7L11 13L5 7Z" fill="var(--surface)" stroke="' + c + '" stroke-width="2"/></svg>' + tr('real root', 'racine réelle') + '</span>');
     if (M.cls === 'three') {
-      items.push('<span><svg width="22" height="12"><rect x="1" y="1" width="20" height="10" fill="' + c + '" opacity="0.2"/></svg>intervalle du tour</span>');
-      items.push('<span><svg width="22" height="12"><circle cx="11" cy="6" r="5" fill="' + c + '" stroke="' + c + '" stroke-width="2"/></svg>point à f &gt; 0 (+)</span>');
-      items.push('<span><svg width="22" height="12"><circle cx="11" cy="6" r="5" fill="var(--surface)" stroke="' + c + '" stroke-width="2"/></svg>point à f &lt; 0 (−)</span>');
-      items.push('<span><svg width="22" height="12"><line x1="11" x2="11" y1="0" y2="12" stroke="' + c + '" stroke-dasharray="2 3" stroke-width="1.8"/></svg>milieu testé</span>');
-      items.push('<span><svg width="22" height="12"><line x1="2" x2="20" y1="6" y2="6" stroke="' + c + '" stroke-width="6" stroke-linecap="round"/></svg>moitié conservée</span>');
+      items.push('<span><svg width="22" height="12"><rect x="1" y="1" width="20" height="10" fill="' + c + '" opacity="0.2"/></svg>' + tr('current interval', 'intervalle du tour') + '</span>');
+      items.push('<span><svg width="22" height="12"><circle cx="11" cy="6" r="5" fill="' + c + '" stroke="' + c + '" stroke-width="2"/></svg>' + tr('point where f &gt; 0 (+)', 'point à f &gt; 0 (+)') + '</span>');
+      items.push('<span><svg width="22" height="12"><circle cx="11" cy="6" r="5" fill="var(--surface)" stroke="' + c + '" stroke-width="2"/></svg>' + tr('point where f &lt; 0 (−)', 'point à f &lt; 0 (−)') + '</span>');
+      items.push('<span><svg width="22" height="12"><line x1="11" x2="11" y1="0" y2="12" stroke="' + c + '" stroke-dasharray="2 3" stroke-width="1.8"/></svg>' + tr('tested midpoint', 'milieu testé') + '</span>');
+      items.push('<span><svg width="22" height="12"><line x1="2" x2="20" y1="6" y2="6" stroke="' + c + '" stroke-width="6" stroke-linecap="round"/></svg>' + tr('kept half', 'moitié conservée') + '</span>');
     }
     if (M.cls === 'double' || M.cls === 'triple') {
-      items.push('<span><svg width="22" height="14"><circle cx="11" cy="7" r="6" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="3 3"/></svg>racine multiple</span>');
+      items.push('<span><svg width="22" height="14"><circle cx="11" cy="7" r="6" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="3 3"/></svg>' + tr('multiple root', 'racine multiple') + '</span>');
     }
     if (M.m > 0) items.push('<span><svg width="22" height="12"><line x1="11" x2="11" y1="0" y2="12" stroke="var(--axis)" stroke-dasharray="4 4"/></svg>extrema ±m</span>');
     $('legend').innerHTML = items.join('');
@@ -807,8 +941,8 @@
     tx.vals.forEach(function (v) { ctx.fillText(fx(v, tx.dec), sx(v), T + ph + 16); });
     ctx.textAlign = 'right';
     ty.vals.forEach(function (v) { ctx.fillText(fx(v, ty.dec), L - 6, sy(v) + 3.5); });
-    ctx.textAlign = 'left'; ctx.fillText('β (partie imaginaire)', L, T - 8);
-    ctx.textAlign = 'right'; ctx.fillText('α (partie réelle)', L + pw, T + ph + 28);
+    ctx.textAlign = 'left'; ctx.fillText(tr('β (imaginary part)', 'β (partie imaginaire)'), L, T - 8);
+    ctx.textAlign = 'right'; ctx.fillText(tr('α (real part)', 'α (partie réelle)'), L + pw, T + ph + 28);
 
     ctx.save();
     ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
@@ -831,7 +965,7 @@
       ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.stroke();
       label(r.name, cx, cy + (r.im < 0 ? 20 : -11), 'center', ink, true);
     });
-    label('β = 0 : ta courbe', L + 6, sy(0) - 7, 'left', ink, false);
+    label(tr('β = 0: your curve', 'β = 0 : ta courbe'), L + 6, sy(0) - 7, 'left', ink, false);
     ctx.restore();
     ctx.strokeStyle = cssVar('--line'); ctx.lineWidth = 1;
     ctx.strokeRect(L + 0.5, T + 0.5, pw - 1, ph - 1);
@@ -850,7 +984,7 @@
     tip.innerHTML = 'x = ' + fx(al, 3) + (be < 0 ? ' − i' : ' + i') + fx(Math.abs(be), 3) +
       '<br>f(x) = ' + fp(z[0]) + (z[1] < 0 ? ' − i' : ' + i') + fp(Math.abs(z[1])) +
       '<br>|f(x)| = ' + fp(Math.sqrt(z[0] * z[0] + z[1] * z[1])) +
-      '<br><span class="m">clic : placer la tranche ici</span>';
+      '<br><span class="m">' + tr('click: move the slice here', 'clic : placer la tranche ici') + '</span>';
     tip.hidden = false;
     tip.style.left = (x > V.w - 200 ? x - 14 - tip.offsetWidth : x + 14) + 'px';
     tip.style.top = (y + 14) + 'px';
@@ -877,7 +1011,7 @@
     var L = 52, Rm = 10, T = 18, B = 30, pw = w - L - Rm, ph = h - T - B;
     var sx = function (v) { return L + (v - a0) / (a1 - a0) * pw; };
     var sy = function (v) { return T + (ymax - v) / ymax * ph; };
-    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Taille de f le long de la tranche β">';
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + tr('Size of f along the β slice', 'Taille de f le long de la tranche β') + '">';
     s += '<defs><clipPath id="clip2"><rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
     var tx = ticks(a0, a1, w < 420 ? 3 : 5), ty = ticks(0, ymax, 4);
     tx.vals.forEach(function (v) {
@@ -906,25 +1040,33 @@
 
     var touches = bmin < 1e-6 * Math.max(1, ymax);
     var note = be === 0
-      ? 'Avec β = 0, cette courbe est <b>|f(x)|</b> : ta courbe, repliée au-dessus de l\'axe. Chaque fois qu\'elle touche 0, c\'est une racine réelle.'
-      : 'En pointillés orange, la tranche β = 0 (ta courbe). En rose, la tranche β = ' + num(fx(be, 3)) + '. ';
+      ? tr('With β = 0, this curve is <b>|f(x)|</b>: your curve, folded above the axis. Every time it touches 0, that is a real root.',
+          'Avec β = 0, cette courbe est <b>|f(x)|</b> : ta courbe, repliée au-dessus de l\'axe. Chaque fois qu\'elle touche 0, c\'est une racine réelle.')
+      : tr('Dashed orange: the slice β = 0 (your curve). Pink: the slice β = ', 'En pointillés orange, la tranche β = 0 (ta courbe). En rose, la tranche β = ') + num(fx(be, 3)) + '. ';
     if (be !== 0) {
+      var root = num(fx(amin, 4) + (be < 0 ? ' − i' : ' + i') + fx(Math.abs(be), 4));
       note += touches
-        ? '<b>Elle touche 0 en α = ' + num(fx(amin, 4)) + '</b> : x = ' + num(fx(amin, 4) + (be < 0 ? ' − i' : ' + i') + fx(Math.abs(be), 4)) + ' est une racine. Elle était invisible sur ta courbe parce qu\'elle n\'est pas sur la ligne β = 0.'
-        : 'Son minimum vaut ' + num(fp(bmin)) + ' : pas de racine sur cette tranche.' + (M.cls === 'one' ? ' Déplace-la jusqu\'à β = ±' + num(fx(Math.abs(M.e.im), 4)) + '.' : '');
+        ? tr('<b>It touches 0 at α = ' + num(fx(amin, 4)) + '</b>: x = ' + root + ' is a root. It was invisible on your curve because it is not on the line β = 0.',
+            '<b>Elle touche 0 en α = ' + num(fx(amin, 4)) + '</b> : x = ' + root + ' est une racine. Elle était invisible sur ta courbe parce qu\'elle n\'est pas sur la ligne β = 0.')
+        : tr('Its minimum is ' + num(fp(bmin)) + ': no root on this slice.', 'Son minimum vaut ' + num(fp(bmin)) + ' : pas de racine sur cette tranche.') +
+          (M.cls === 'one' ? tr(' Move it to β = ±', ' Déplace-la jusqu\'à β = ±') + num(fx(Math.abs(M.e.im), 4)) + '.' : '');
     }
     $('slicenote').innerHTML = note;
   }
   function renderPlaneText() {
     var e = M.e, h;
-    if (M.cls === 'three') h = 'Ici les trois creux sont <b>sur la ligne β = 0</b> : les trois racines sont réelles, et ta courbe les montre toutes. Ailleurs dans le plan, |f| ne descend jamais à 0.';
-    else if (M.cls === 'one') h = 'Un seul creux est sur la ligne β = 0 : c\'est x₁, le seul endroit où ta courbe coupe l\'axe. Les deux autres creux, x₂ et x₃, sont <b>au-dessus et en dessous de la ligne, en miroir</b> : même partie réelle ' + num(fx(e.re, 4)) + ', parties imaginaires ' + num('±' + fx(Math.abs(e.im), 4)) + '. Ce sont les conjuguées : la carte est symétrique par rapport à la ligne β = 0 parce que les coefficients sont réels.';
-    else if (M.cls === 'double') h = 'Les deux creux sont sur la ligne β = 0. Le creux de la racine double (x₂) est plus large et plus plat : deux racines y sont confondues. Si on modifiait un peu les coefficients, il se séparerait en deux creux, soit tous les deux sur la ligne (Δ &gt; 0), soit partis en miroir hors de la ligne (Δ &lt; 0).';
-    else h = 'Un seul creux, très large et très plat : les trois racines sont confondues en x₁, sur la ligne β = 0.';
+    if (M.cls === 'three') h = tr('Here the three dips are <b>on the line β = 0</b>: all three roots are real, and your curve shows them all. Everywhere else in the plane, |f| never reaches 0.',
+                                 'Ici les trois creux sont <b>sur la ligne β = 0</b> : les trois racines sont réelles, et ta courbe les montre toutes. Ailleurs dans le plan, |f| ne descend jamais à 0.');
+    else if (M.cls === 'one') h = tr('Only one dip is on the line β = 0: x₁, the only place where your curve crosses the axis. The other two dips, x₂ and x₃, sit <b>above and below the line, mirrored</b>: same real part ' + num(fx(e.re, 4)) + ', imaginary parts ' + num('±' + fx(Math.abs(e.im), 4)) + '. They are the conjugates: the map is symmetric about the line β = 0 because the coefficients are real.',
+                                    'Un seul creux est sur la ligne β = 0 : c\'est x₁, le seul endroit où ta courbe coupe l\'axe. Les deux autres creux, x₂ et x₃, sont <b>au-dessus et en dessous de la ligne, en miroir</b> : même partie réelle ' + num(fx(e.re, 4)) + ', parties imaginaires ' + num('±' + fx(Math.abs(e.im), 4)) + '. Ce sont les conjuguées : la carte est symétrique par rapport à la ligne β = 0 parce que les coefficients sont réels.');
+    else if (M.cls === 'double') h = tr('Both dips are on the line β = 0. The dip of the double root (x₂) is wider and flatter: two roots merge there. Change the coefficients slightly and it splits into two dips, either both on the line (Δ &gt; 0) or moved off it, mirrored (Δ &lt; 0).',
+                                       'Les deux creux sont sur la ligne β = 0. Le creux de la racine double (x₂) est plus large et plus plat : deux racines y sont confondues. Si on modifiait un peu les coefficients, il se séparerait en deux creux, soit tous les deux sur la ligne (Δ &gt; 0), soit partis en miroir hors de la ligne (Δ &lt; 0).');
+    else h = tr('A single, very wide and flat dip: the three roots merge at x₁, on the line β = 0.',
+               'Un seul creux, très large et très plat : les trois racines sont confondues en x₁, sur la ligne β = 0.');
     $('planenote').innerHTML = h;
     var bb = $('betabtns');
     bb.innerHTML = '';
-    var opts = [{ v: 0, t: 'β = 0 (ta courbe)' }];
+    var opts = [{ v: 0, t: tr('β = 0 (your curve)', 'β = 0 (ta courbe)') }];
     if (M.cls === 'one') {
       var im = Math.abs(e.im);
       opts.push({ v: im, t: 'β = ' + fx(im, 3) + ' (x₂)' }, { v: -im, t: 'β = ' + fx(-im, 3) + ' (x₃)' });
@@ -944,8 +1086,8 @@
     pe.innerHTML = '';
     GROUPS.forEach(function (g) {
       var box = document.createElement('div');
-      box.className = 'group'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', g.title);
-      var lab = document.createElement('span'); lab.className = 'label'; lab.textContent = g.title;
+      box.className = 'group'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', tr(g.en, g.fr));
+      var lab = document.createElement('span'); lab.className = 'label'; lab.textContent = tr(g.en, g.fr);
       var row = document.createElement('div'); row.className = 'row';
       PRESETS.forEach(function (pr, i) {
         if (classes[i] !== g.cls) return;
@@ -982,7 +1124,7 @@
       ne.appendChild(b);
     });
   }
-  function stop() { if (state.timer) { clearInterval(state.timer); state.timer = null; $('play').textContent = 'Lecture'; } }
+  function stop() { if (state.timer) { clearInterval(state.timer); state.timer = null; $('play').textContent = tr('Play', 'Lecture'); } }
   function setStep(v) {
     state.s = Math.max(0, Math.min(state.n, v));
     $('step').value = state.s;
@@ -996,7 +1138,7 @@
     drawMain(); renderSolutions();
     if (three) {
       $('step').max = state.n; $('step').value = state.s;
-      $('count').textContent = 'tour ' + state.s + ' / ' + state.n;
+      $('count').textContent = tr('step ', 'tour ') + state.s + ' / ' + state.n;
       drawConv(); renderExplain(); renderTable();
     } else {
       renderMethod();
@@ -1043,6 +1185,16 @@
   $('planecv').onmouseleave = function () { $('planetip').hidden = true; };
   $('planecv').onclick = function (ev) { var be = planeHover(ev); if (be !== null) setBeta(be); };
 
+  Array.prototype.forEach.call(document.querySelectorAll('[data-lang]'), function (b) {
+    b.onclick = function () {
+      state.lang = b.getAttribute('data-lang');
+      try { localStorage.setItem('computor-lang', state.lang); } catch (e) {}
+      var beta = state.beta;
+      applyLang(); recompute();
+      if (beta) setBeta(beta);
+    };
+  });
+  applyLang();
   recompute();
 })();
 </script>
