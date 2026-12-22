@@ -1,0 +1,1050 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Dichotomie sur cubique</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: a maths notebook page. Header, case picker grouped by the sign of delta, one large graph that does
+     the teaching, the solutions as the program prints them, then either the bisection walk-through (delta > 0)
+     or the closed-form steps of the code (delta <= 0). */
+  :root {
+    --bg: #EBF0F2;
+    --surface: #FAFCFD;
+    --ink: #13202C;
+    --muted: #52667A;
+    --line: #CBD6DE;
+    --grid: #E1E9EE;
+    --axis: #7C90A3;
+    --curve: #173F8A;
+    --c1: #0E8A7E;
+    --c2: #B8700A;
+    --c3: #A8326F;
+    --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0E1620; --surface: #152230; --ink: #E4ECF2; --muted: #93A6B8; --line: #2A3B4C;
+      --grid: #1D2B39; --axis: #5F7488; --curve: #86AAFF; --c1: #3DC8B8; --c2: #F2B04C; --c3: #EE80B5;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0E1620; --surface: #152230; --ink: #E4ECF2; --muted: #93A6B8; --line: #2A3B4C;
+    --grid: #1D2B39; --axis: #5F7488; --curve: #86AAFF; --c1: #3DC8B8; --c2: #F2B04C; --c3: #EE80B5;
+    color-scheme: dark;
+  }
+
+  [hidden] { display: none !important; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+  .page { max-width: 1040px; margin-inline: auto; padding-inline: 16px; padding-block: 28px 48px; display: flex; flex-direction: column; gap: 20px; }
+  h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 5vw, 38px); line-height: 1.1; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+  .lede { margin: 6px 0 0; color: var(--muted); max-width: 64ch; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+  .controls { display: flex; flex-direction: column; gap: 14px; padding: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .groups { display: flex; flex-direction: column; gap: 12px; }
+  .group { display: flex; flex-direction: column; gap: 6px; }
+  .group .label { text-transform: none; letter-spacing: 0.02em; font-size: 12.5px; }
+  .btn { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; gap: 8px; }
+  .btn:hover:not(:disabled) { border-color: var(--axis); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 600; }
+  .btn.p { font-family: var(--font-mono); font-size: 12.5px; padding: 5px 10px; }
+  .btn:focus-visible, input:focus-visible { outline: 2px solid var(--curve); outline-offset: 2px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--dotc, var(--ink)); flex: none; }
+  .btn small { color: var(--muted); font-family: var(--font-mono); font-size: 11px; font-weight: 400; }
+  .stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  .stepper input[type=range] { flex: 1 1 240px; min-width: 0; accent-color: var(--curve); }
+  .stepper .count { font-family: var(--font-mono); font-size: 13px; min-width: 84px; }
+  .check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+  .seg { display: inline-flex; gap: 6px; align-items: center; }
+  .seg .btn { min-height: 30px; padding: 3px 10px; font-family: var(--font-mono); font-size: 12.5px; }
+
+  .case { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 12px 14px 4px; }
+  .badge { font-family: var(--font-mono); font-weight: 500; font-size: 13px; border: 1px solid var(--ink); border-radius: 4px; padding: 1px 8px; white-space: nowrap; }
+  .case p { margin: 0; flex: 1 1 320px; min-width: 0; color: var(--muted); font-size: 14px; }
+  .params { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 4px 14px 10px; font-family: var(--font-mono); font-size: 12.5px; }
+  .params span b { font-weight: 500; color: var(--muted); margin-right: 6px; }
+
+  #chartwrap { padding: 8px 4px 4px; }
+  #chartwrap svg, #convwrap svg, #quadwrap svg { display: block; width: 100%; }
+  svg text { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+  svg text.halo { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+  svg text.strong { fill: var(--ink); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 14px 12px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .legend svg { flex: none; }
+
+  .solutions { padding: 14px 18px; display: flex; flex-direction: column; gap: 8px; }
+  .solutions h2, .explain h2, .twocol h2 { font-family: var(--font-display); font-size: 18px; margin: 0; font-weight: 600; }
+  .sol { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 2px 10px; align-items: baseline; font-family: var(--font-mono); font-size: 13.5px; }
+  .sol .k { color: var(--muted); }
+  .sol .v { overflow-wrap: anywhere; }
+  .sol .n { color: var(--muted); font-size: 12px; font-family: var(--font-body); }
+  .solutions .foot { margin: 0; color: var(--muted); font-size: 13px; }
+
+  .explain { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+  .explain p { margin: 0; max-width: 78ch; }
+  .explain .verdict { padding: 10px 12px; border-radius: 6px; background: var(--grid); border: 1px solid var(--line); }
+  .explain .est { color: var(--muted); font-size: 13px; }
+  .explain ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 80ch; }
+  .explain .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .explain .note { color: var(--muted); font-size: 13.5px; }
+  #quadtext { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.93em; }
+  .pos, .neg { font-family: var(--font-mono); font-weight: 600; }
+
+  .twocol { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .twocol > section { padding: 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .twocol .note { margin: 0; color: var(--muted); font-size: 13px; }
+  .tablewrap { max-height: 250px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  table { border-collapse: collapse; width: 100%; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 8px; text-align: right; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--line); }
+  td:last-child, th:last-child { text-align: left; }
+  tbody tr.cur { background: var(--grid); font-weight: 500; }
+  tbody tr + tr td { border-top: 1px solid var(--grid); }
+
+  .explain .two.plane { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  #planewrap { position: relative; }
+  #planewrap canvas { display: block; width: 100%; cursor: crosshair; }
+  #slicewrap svg { display: block; width: 100%; }
+  #planeside { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: nowrap; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14); }
+  .tip .m { color: var(--muted); }
+  .ramp { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .ramp i { display: block; width: 150px; height: 10px; border-radius: 3px; border: 1px solid var(--line); background: linear-gradient(to right, var(--curve), var(--surface)); }
+  .ramp b { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--c2); font-weight: 400; }
+
+  @media (max-width: 760px) {
+    .twocol, .explain .two, .explain .two.plane { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn { transition: border-color 0.15s; }
+  }
+</style>
+
+<main class="page">
+  <header>
+    <h1>Dichotomie sur un cubique</h1>
+    <p class="lede">Le signe de Δ décide de la méthode. Avec Δ &gt; 0 il y a trois racines réelles, que la dichotomie isole tour par tour. Avec Δ &lt; 0 ou Δ = 0, les formules de ton code suffisent : ici on les déroule sur la courbe.</p>
+  </header>
+
+  <section class="panel controls" aria-label="Réglages">
+    <div class="groups" id="presets"></div>
+    <div class="row" id="rootsrow" role="group" aria-label="Choix de la racine">
+      <span class="label">Racine</span>
+      <span id="roots" class="row" style="gap:8px"></span>
+    </div>
+    <div class="stepper" id="stepper">
+      <button class="btn" id="prev" type="button" aria-label="Tour précédent">◀</button>
+      <button class="btn" id="play" type="button">Lecture</button>
+      <button class="btn" id="next" type="button" aria-label="Tour suivant">▶</button>
+      <input id="step" type="range" min="0" max="25" value="1" aria-label="Numéro du tour">
+      <span class="count" id="count"></span>
+    </div>
+    <div class="row" id="optrow">
+      <label class="check"><input id="zoom" type="checkbox"> Zoom sur l'intervalle</label>
+      <span class="seg" role="group" aria-label="Nombre de tours"><span class="label">Tours max</span><span id="nsel" class="seg"></span></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="case" id="case"></div>
+    <div class="params" id="params"></div>
+    <div id="chartwrap"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="panel solutions" id="solutions" aria-live="polite"></section>
+
+  <section class="panel explain" id="method" hidden></section>
+
+  <section class="panel explain" id="quad" hidden>
+    <h2>À quoi correspondent les racines complexes ?</h2>
+    <div class="two">
+      <div id="quadtext"></div>
+      <div id="quadwrap"></div>
+    </div>
+  </section>
+
+  <section class="panel explain" aria-live="polite" id="explain"></section>
+
+  <div class="twocol" id="twocol">
+    <section class="panel">
+      <h2>L'intervalle est divisé par 2 à chaque tour</h2>
+      <div id="convwrap"></div>
+      <p class="note" id="convnote"></p>
+    </section>
+    <section class="panel">
+      <h2>Les tours, un par un</h2>
+      <div class="tablewrap" id="tablewrap">
+        <table>
+          <thead><tr><th>tour</th><th>lo</th><th>hi</th><th>mid</th><th>f(mid)</th><th>choix</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p class="note">Même test que dans le code : <span class="mono">(P(mid) &gt; 0) == (P(lo) &gt; 0)</span>. Ici lo, hi et mid sont des x ; dans ton code ce sont des t = x + b/(3a).</p>
+    </section>
+  </div>
+
+  <section class="panel explain" id="plane">
+    <h2>Pourquoi on ne voit pas les racines complexes : le graphe complet a 4 dimensions</h2>
+    <p>Ta courbe place chaque point avec <b>2 nombres</b> : x et f(x). C'est pour ça qu'elle tient dans un plan.</p>
+    <p>Si on autorise x complexe, l'entrée demande 2 nombres (<span class="num">x = α + iβ</span>) et la sortie aussi (<span class="num">f(x) = u + iv</span>) : un point du graphe complet en demande <b>4</b>, (α, β, u, v). Impossible à dessiner. On garde donc seulement la <b>taille</b> du résultat, <span class="num">|f(x)| = √(u² + v²)</span>, coloriée au-dessus du plan des x complexes. Plus c'est foncé, plus |f| est proche de 0 : les racines sont au fond des creux, là où |f| = 0.</p>
+    <div class="two plane">
+      <div>
+        <div id="planewrap"><canvas id="planecv" role="img" aria-label="Taille de f(x) sur le plan des x complexes"></canvas><div class="tip" id="planetip" hidden></div></div>
+        <div class="ramp"><span>|f| ≈ 0 (racine)</span><i></i><span>|f| grand</span><span style="margin-left:10px"><b></b> β = 0 : ta courbe</span></div>
+      </div>
+      <div id="planeside">
+        <div id="slicewrap"></div>
+        <div class="stepper">
+          <input id="beta" type="range" aria-label="Position de la tranche β">
+          <span class="count" id="betaval"></span>
+        </div>
+        <div class="row" id="betabtns"></div>
+        <p class="note" id="slicenote"></p>
+      </div>
+    </div>
+    <p class="note" id="planenote"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  var NC = 60;
+  var COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)'];
+  var IVN = ['I₁', 'I₂', 'I₃'];
+  var IVT = ['[−2m, −m]', '[−m, m]', '[m, 2m]'];
+  var XS = ['x₁', 'x₂', 'x₃'];
+
+  var PRESETS = [
+    { a: 1, b: 0, c: -7, d: 6 },
+    { a: -1, b: 0, c: 7, d: -6 },
+    { a: 1, b: -6, c: 11, d: -6 },
+    { a: -2, b: 3, c: 11, d: -6 },
+    { a: 1, b: 0, c: -3, d: 1 },
+    { a: 1, b: -6000, c: 11000000, d: -6000000000, lab: '(x − 1000)(x − 2000)(x − 3000)' },
+    { a: 1, b: 0, c: 0, d: -8 },
+    { a: 1, b: 0, c: 1, d: -2 },
+    { a: 1, b: 0, c: -3, d: 4 },
+    { a: -1, b: 0, c: -2, d: 3 },
+    { a: 2, b: 3, c: 6, d: 1 },
+    { a: 1, b: 0, c: -3, d: 2 },
+    { a: 1, b: 3, c: 0, d: -4 },
+    { a: -1, b: 0, c: 3, d: -2 },
+    { a: 1, b: 0, c: 0, d: 0 },
+    { a: 1, b: -6, c: 12, d: -8 }
+  ];
+  var GROUPS = [
+    { cls: 'three', title: 'Δ > 0 : trois racines réelles (dichotomie)' },
+    { cls: 'one', title: 'Δ < 0 : une racine réelle, deux complexes (Cardan)' },
+    { cls: 'multi', title: 'Δ = 0 : une ou deux racines distinctes (formules)' }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { pi: 0, ri: 0, s: 1, n: 25, zoom: false, timer: null };
+  var M = null;
+
+  /* ---------- formatting ---------- */
+  function minus(s) { return s.replace('-', '−'); }
+  function fx(v, dec) {
+    if (dec === undefined) dec = 6;
+    var s = v.toFixed(dec);
+    if (/^-0\.?0*$/.test(s)) s = s.slice(1);
+    return minus(s);
+  }
+  function fp(v) {
+    if (v === 0) return '0';
+    var a = Math.abs(v);
+    if (a >= 1e6 && a < 1e15) return minus(v.toFixed(0));
+    return minus(a < 1e-4 || a >= 1e15 ? v.toExponential(2) : v.toFixed(a >= 100 ? 2 : 5));
+  }
+  function fw(v) { return v < 1e-4 ? v.toExponential(2) : v.toFixed(6); }
+  function sg(v) { return v > 0 ? '+' : v < 0 ? '−' : '0'; }
+  function sgHtml(v) { return '<span class="' + (v > 0 ? 'pos' : 'neg') + '">' + sg(v) + '</span>'; }
+  function num(s) { return '<span class="num">' + s + '</span>'; }
+  var SUP = { 3: '³', 2: '²', 1: '', 0: '' };
+  function polyStr(c) {
+    if (c.lab) return c.lab;
+    var coefs = [c.a, c.b, c.c, c.d], out = '';
+    for (var i = 0; i < 4; i++) {
+      var pw = 3 - i, k = coefs[i];
+      if (k === 0) continue;
+      var ak = Math.abs(k);
+      var body = (ak === 1 && pw > 0 ? '' : String(ak)) + (pw > 0 ? 'x' + SUP[pw] : '');
+      if (out === '') out = (k < 0 ? '−' : '') + body;
+      else out += (k < 0 ? ' − ' : ' + ') + body;
+    }
+    return out;
+  }
+
+  /* ---------- model ---------- */
+  function cbrt(v) { return v < 0 ? -Math.pow(-v, 1 / 3) : Math.pow(v, 1 / 3); }
+  function bisect(f, lo, hi) {
+    var st = [];
+    for (var i = 1; i <= NC; i++) {
+      var mid = (lo + hi) / 2, flo = f(lo), fhi = f(hi), fm = f(mid);
+      var same = (fm > 0) === (flo > 0);
+      var nlo = same ? mid : lo, nhi = same ? hi : mid;
+      st.push({ i: i, lo: lo, hi: hi, mid: mid, flo: flo, fhi: fhi, fm: fm, same: same, nlo: nlo, nhi: nhi });
+      lo = nlo; hi = nhi;
+    }
+    return st;
+  }
+  function build(pr) {
+    var a = pr.a, b = pr.b, c = pr.c, d = pr.d;
+    var p = (3 * a * c - b * b) / (3 * a * a);
+    var q = (2 * Math.pow(b, 3) - 9 * a * b * c + 27 * a * a * d) / (27 * Math.pow(a, 3));
+    var delta = -(4 * Math.pow(p, 3) + 27 * q * q);
+    var shift = -b / (3 * a);
+    var m = p < 0 ? Math.sqrt(-p / 3) : 0;
+    var f = function (x) { return ((a * x + b) * x + c) * x + d; };
+    var cls = delta > 1e-9 ? 'three' : delta < -1e-9 ? 'one' : (Math.abs(p) < 1e-12 && Math.abs(q) < 1e-12 ? 'triple' : 'double');
+    var runs = [], marks = [], e = {};
+    if (cls === 'three') {
+      [[-2 * m, -m], [-m, m], [m, 2 * m]].forEach(function (iv, k) {
+        var r = { name: IVN[k], sub: IVT[k], lo0: shift + iv[0], hi0: shift + iv[1], color: COLORS[k] };
+        r.st = bisect(f, r.lo0, r.hi0);
+        runs.push(r);
+      });
+    } else if (cls === 'one') {
+      var D = q * q / 4 + Math.pow(p, 3) / 27, sD = Math.sqrt(D);
+      var u = cbrt(-q / 2 + sD), v = cbrt(-q / 2 - sD);
+      e = { D: D, u: u, v: v, t1: u + v, re: -(u + v) / 2 + shift, im: Math.sqrt(3) / 2 * (u - v), xr: u + v + shift };
+      e.beta = b + a * e.xr; e.gamma = c + e.xr * e.beta;
+      e.xv = -e.beta / (2 * a); e.hv = e.gamma - e.beta * e.beta / (4 * a);
+      marks.push({ x: e.xr, kind: 'simple', label: 'x₁' });
+    } else if (cls === 'double') {
+      var td = -3 * q / (2 * p), ts = 3 * q / p;
+      e = { ts: ts, td: td, xs: shift + ts, xd: shift + td };
+      marks.push({ x: e.xs, kind: 'simple', label: 'x₁' }, { x: e.xd, kind: 'double', label: 'x₂ (double)' });
+    } else {
+      e = { xt: shift };
+      marks.push({ x: shift, kind: 'triple', label: 'x₁ (triple)' });
+    }
+    return { pr: pr, a: a, b: b, p: p, q: q, delta: delta, m: m, shift: shift, f: f, cls: cls, runs: runs, marks: marks, e: e };
+  }
+  function est(R, n) { return n === 0 ? (R.lo0 + R.hi0) / 2 : (R.st[n - 1].nlo + R.st[n - 1].nhi) / 2; }
+  function widthAt(R, i) { return i === 0 ? (R.hi0 - R.lo0) : R.st[i - 1].nhi - R.st[i - 1].nlo; }
+
+  /* ---------- ticks ---------- */
+  function niceStep(range, target) {
+    var raw = range / target, pw = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / pw;
+    return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * pw;
+  }
+  function ticks(lo, hi, target) {
+    var st = niceStep(hi - lo, target), out = [];
+    var k0 = Math.ceil(lo / st - 1e-9), k1 = Math.floor(hi / st + 1e-9);
+    for (var k = k0; k <= k1; k++) out.push(k * st);
+    var dec = Math.min(14, Math.max(0, Math.ceil(-Math.log10(st) - 1e-9)));
+    return { vals: out, dec: dec };
+  }
+
+  /* ---------- main chart ---------- */
+  function viewDomain() {
+    var pts = [];
+    if (M.cls === 'three') M.runs.forEach(function (r) { pts.push(r.lo0, r.hi0); });
+    else { M.marks.forEach(function (k) { pts.push(k.x); }); pts.push(M.shift); }
+    if (M.m > 0) pts.push(M.shift - M.m, M.shift + M.m);
+    var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts), span = (hi - lo) || 1;
+    if (M.cls === 'three') return [lo - 0.12 * span, hi + 0.12 * span];
+    span = Math.max(span, 3);
+    var mid = (lo + hi) / 2;
+    return [mid - 0.8 * span, mid + 0.8 * span];
+  }
+  function drawMain() {
+    var wrap = $('chartwrap');
+    var w = Math.max(260, wrap.clientWidth - 8);
+    var h = Math.round(Math.min(480, Math.max(310, w * 0.55)));
+    var three = M.cls === 'three', f = M.f, i, x, y;
+    var R = three ? M.runs[state.ri] : null;
+    var col = R ? R.color : 'var(--c1)';
+    var st = R && state.s >= 1 ? R.st[state.s - 1] : null;
+    var bl = 0, bh = 0, xmin, xmax;
+    if (three) { bl = st ? st.lo : R.lo0; bh = st ? st.hi : R.hi0; }
+    if (three && state.zoom) { var wd = bh - bl; xmin = bl - wd * 0.6; xmax = bh + wd * 0.6; }
+    else { var dm = viewDomain(); xmin = dm[0]; xmax = dm[1]; }
+
+    var L = 52, Rm = 14, T = 26, B = 34, pw = w - L - Rm, ph = h - T - B;
+    var ymin = 0, ymax = 0;
+    for (i = 0; i <= 240; i++) {
+      x = xmin + (xmax - xmin) * i / 240; y = f(x);
+      if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+    }
+    var padY = (ymax - ymin) * 0.12 || 1; ymin -= padY; ymax += padY;
+    var sx = function (v) { return L + (v - xmin) / (xmax - xmin) * pw; };
+    var sy = function (v) { return T + (ymax - v) / (ymax - ymin) * ph; };
+
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Courbe du polynôme">';
+    s += '<defs><clipPath id="clip"><rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
+
+    var tx = ticks(xmin, xmax, w < 520 ? 4 : 8), ty = ticks(ymin, ymax, 6);
+    tx.vals.forEach(function (v) {
+      s += '<line x1="' + sx(v) + '" x2="' + sx(v) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--grid)"/>';
+      s += '<text x="' + sx(v) + '" y="' + (T + ph + 16) + '" text-anchor="middle">' + fx(v, tx.dec) + '</text>';
+    });
+    ty.vals.forEach(function (v) {
+      s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(v) + '" y2="' + sy(v) + '" stroke="var(--grid)"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (sy(v) + 3.5) + '" text-anchor="end">' + (Math.abs(v) >= 1e6 ? minus(v.toExponential(0)) : fx(v, ty.dec)) + '</text>';
+    });
+    s += '<text x="' + L + '" y="' + (T - 10) + '">f(x)</text>';
+    s += '<text x="' + (L + pw) + '" y="' + (T + ph + 30) + '" text-anchor="end">x</text>';
+    if (M.cls === 'one') s += '<text x="' + (L + pw) + '" y="' + (T - 10) + '" text-anchor="end">+ 2 racines complexes (hors du graphique)</text>';
+
+    s += '<g clip-path="url(#clip)">';
+    if (three) {
+      M.runs.forEach(function (r, k) {
+        s += '<rect x="' + sx(r.lo0) + '" y="' + T + '" width="' + (sx(r.hi0) - sx(r.lo0)) + '" height="' + ph + '" fill="' + r.color + '" opacity="' + (k === state.ri ? 0.13 : 0.05) + '"/>';
+      });
+    }
+    if (M.m > 0) {
+      [M.shift - M.m, M.shift + M.m].forEach(function (v) {
+        s += '<line x1="' + sx(v) + '" x2="' + sx(v) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--axis)" stroke-dasharray="4 4"/>';
+      });
+    }
+    s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(0) + '" y2="' + sy(0) + '" stroke="var(--axis)" stroke-width="1.5"/>';
+
+    if (three) {
+      s += '<rect x="' + sx(bl) + '" y="' + T + '" width="' + Math.max(1, sx(bh) - sx(bl)) + '" height="' + ph + '" fill="' + col + '" opacity="0.16"/>';
+      s += '<line x1="' + sx(bl) + '" x2="' + sx(bl) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="' + col + '" stroke-width="1.5"/>';
+      s += '<line x1="' + sx(bh) + '" x2="' + sx(bh) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="' + col + '" stroke-width="1.5"/>';
+    }
+
+    var d = '';
+    for (i = 0; i <= 320; i++) {
+      x = xmin + (xmax - xmin) * i / 320;
+      d += (i ? 'L' : 'M') + sx(x).toFixed(2) + ' ' + sy(f(x)).toFixed(2);
+    }
+    s += '<path d="' + d + '" fill="none" stroke="var(--curve)" stroke-width="2.4" stroke-linejoin="round"/>';
+
+    if (M.m > 0 && !state.zoom) {
+      [M.shift - M.m, M.shift + M.m].forEach(function (cx0) {
+        var cy = f(cx0);
+        var left = cx0 < M.shift || sx(cx0) > w - 120;
+        s += '<circle cx="' + sx(cx0) + '" cy="' + sy(cy) + '" r="3.5" fill="var(--surface)" stroke="var(--curve)" stroke-width="1.5"/>';
+        s += '<text class="halo" x="' + (sx(cx0) + (left ? -8 : 8)) + '" y="' + (sy(cy) + (cy > 0 ? -28 : 30)) + '" text-anchor="' + (left ? 'end' : 'start') + '">' + (w < 520 ? '' : 'extremum ') + fp(cy) + '</text>';
+      });
+    }
+
+    function dot(vx, vy, name, own) {
+      var cx = sx(vx), cy = sy(vy), pos = vy > 0;
+      var out = '<circle cx="' + cx + '" cy="' + cy + '" r="' + (own ? 6 : 5) + '" fill="' + (pos ? col : 'var(--surface)') + '" stroke="' + col + '" stroke-width="2.2"/>';
+      if (name) out += '<text class="halo strong" x="' + cx + '" y="' + (cy + (pos ? -12 : 20)) + '" text-anchor="middle">' + name + ' ' + sg(vy) + '</text>';
+      return out;
+    }
+    function diamond(cx, cy, c) {
+      return '<path d="M' + cx + ' ' + (cy - 6) + 'L' + (cx + 6) + ' ' + cy + 'L' + cx + ' ' + (cy + 6) + 'L' + (cx - 6) + ' ' + cy + 'Z" fill="var(--surface)" stroke="' + c + '" stroke-width="2"/>';
+    }
+
+    if (three) {
+      for (i = 0; i < state.s - 1; i++) {
+        var hm = R.st[i].mid;
+        s += '<line x1="' + sx(hm) + '" x2="' + sx(hm) + '" y1="' + (sy(0) - 5) + '" y2="' + (sy(0) + 5) + '" stroke="' + col + '" opacity="0.55"/>';
+      }
+      var kl = st ? st.nlo : R.lo0, kh = st ? st.nhi : R.hi0;
+      s += '<line x1="' + sx(kl) + '" x2="' + sx(kh) + '" y1="' + sy(0) + '" y2="' + sy(0) + '" stroke="' + col + '" stroke-width="6" stroke-linecap="round"/>';
+      M.runs.forEach(function (r) { s += diamond(sx(est(r, state.n)), sy(0), r.color); });
+      var near = Math.abs(sx(bh) - sx(bl)) < 46;
+      if (st) {
+        s += '<line x1="' + sx(st.mid) + '" x2="' + sx(st.mid) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="' + col + '" stroke-dasharray="2 4" stroke-width="1.8"/>';
+        s += dot(st.lo, st.flo, near ? '' : 'lo', false) + dot(st.hi, st.fhi, near ? '' : 'hi', false) + dot(st.mid, st.fm, 'mid', true);
+      } else {
+        s += dot(R.lo0, f(R.lo0), 'lo', false) + dot(R.hi0, f(R.hi0), 'hi', false);
+      }
+    } else {
+      M.marks.forEach(function (k) {
+        var cx = sx(k.x), cy = sy(0);
+        if (k.kind === 'simple') s += diamond(cx, cy, 'var(--c1)');
+        else {
+          s += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="3 3"/>';
+          if (k.kind === 'triple') s += '<circle cx="' + cx + '" cy="' + cy + '" r="4.5" fill="none" stroke="var(--c2)" stroke-width="2"/>';
+        }
+        s += '<text class="halo strong" x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle">' + k.label + '</text>';
+      });
+    }
+    s += '</g>';
+
+    if (three) {
+      M.runs.forEach(function (r) {
+        var x0 = Math.max(r.lo0, xmin), x1 = Math.min(r.hi0, xmax);
+        if (x1 - x0 < (xmax - xmin) * 0.12) return;
+        s += '<text class="strong" x="' + ((sx(x0) + sx(x1)) / 2) + '" y="' + (T + 14) + '" text-anchor="middle" style="fill:' + r.color + ';font-weight:500">' + r.name + (w < 520 ? '' : ' ' + r.sub) + '</text>';
+      });
+    }
+    s += '</svg>';
+    wrap.innerHTML = s;
+  }
+
+  /* ---------- parabola of the complex roots ---------- */
+  function drawQuad() {
+    var wrap = $('quadwrap'), e = M.e, a = M.a;
+    var w = Math.max(240, wrap.clientWidth), h = 250;
+    var q = function (x) { return a * (x - e.xv) * (x - e.xv) + e.hv; };
+    var span = Math.max(2.4 * e.im, 2), xmin = e.xv - span, xmax = e.xv + span, i, x;
+    var ymin = 0, ymax = 0;
+    for (i = 0; i <= 120; i++) { x = xmin + (xmax - xmin) * i / 120; var y = q(x); if (y < ymin) ymin = y; if (y > ymax) ymax = y; }
+    var pad = (ymax - ymin) * 0.18 || 1; ymin -= pad; ymax += pad;
+    var L = 44, Rm = 12, T = 14, B = 30, pw = w - L - Rm, ph = h - T - B;
+    var sx = function (v) { return L + (v - xmin) / (xmax - xmin) * pw; };
+    var sy = function (v) { return T + (ymax - v) / (ymax - ymin) * ph; };
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Parabole du facteur du second degré, qui ne coupe pas l\'axe">';
+    var tx = ticks(xmin, xmax, w < 420 ? 4 : 6), ty = ticks(ymin, ymax, 4);
+    tx.vals.forEach(function (v) {
+      s += '<line x1="' + sx(v) + '" x2="' + sx(v) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--grid)"/>';
+      s += '<text x="' + sx(v) + '" y="' + (T + ph + 16) + '" text-anchor="middle">' + fx(v, tx.dec) + '</text>';
+    });
+    ty.vals.forEach(function (v) {
+      s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(v) + '" y2="' + sy(v) + '" stroke="var(--grid)"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (sy(v) + 3.5) + '" text-anchor="end">' + fx(v, ty.dec) + '</text>';
+    });
+    s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(0) + '" y2="' + sy(0) + '" stroke="var(--axis)" stroke-width="1.5"/>';
+    s += '<line x1="' + sx(e.xv) + '" x2="' + sx(e.xv) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--axis)" stroke-dasharray="4 4"/>';
+    var d = '';
+    for (i = 0; i <= 160; i++) { x = xmin + (xmax - xmin) * i / 160; d += (i ? 'L' : 'M') + sx(x).toFixed(2) + ' ' + sy(q(x)).toFixed(2); }
+    s += '<path d="' + d + '" fill="none" stroke="var(--c3)" stroke-width="2.4"/>';
+    s += '<line x1="' + sx(e.xv) + '" x2="' + sx(e.xv) + '" y1="' + sy(0) + '" y2="' + sy(e.hv) + '" stroke="var(--c3)" stroke-width="4" stroke-linecap="round"/>';
+    s += '<circle cx="' + sx(e.xv) + '" cy="' + sy(e.hv) + '" r="5" fill="var(--c3)"/>';
+    var up = e.hv > 0;
+    s += '<text class="halo strong" x="' + (sx(e.xv) + 8) + '" y="' + (sy(e.hv) + (up ? -8 : 16)) + '">sommet ' + fx(e.hv, 3) + '</text>';
+    s += '<text class="halo" x="' + (sx(e.xv) + 8) + '" y="' + (sy(0) + (up ? 16 : -8)) + '">Re = ' + fx(e.xv, 3) + '</text>';
+    s += '<text x="' + L + '" y="' + (T + 10) + '">q(x)</text>';
+    s += '</svg>';
+    wrap.innerHTML = s;
+  }
+
+  /* ---------- convergence chart ---------- */
+  function drawConv() {
+    var wrap = $('convwrap'), R = M.runs[state.ri], n = state.n;
+    var w = Math.max(260, wrap.clientWidth), h = 210, col = R.color;
+    var L = 46, Rm = 12, T = 12, B = 30, pw = w - L - Rm, ph = h - T - B;
+    var lg = function (v) { return Math.log10(Math.max(v, 1e-19)); };
+    var top = Math.ceil(lg(widthAt(R, 0))), bot = Math.floor(lg(widthAt(R, n))) - 1;
+    if (top - bot < 3) bot = top - 3;
+    var sx = function (i) { return L + i / n * pw; };
+    var sy = function (v) { return T + (top - v) / (top - bot) * ph; };
+    var stepE = top - bot > 12 ? 3 : 1;
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Largeur de l\'intervalle selon le tour">';
+    var e, i;
+    for (e = top; e >= bot; e -= stepE) {
+      s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(e) + '" y2="' + sy(e) + '" stroke="var(--grid)"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (sy(e) + 3.5) + '" text-anchor="end">1e' + minus(String(e)) + '</text>';
+    }
+    for (var t = 0; t <= n; t += (n > 30 ? 10 : 5)) {
+      s += '<text x="' + sx(t) + '" y="' + (T + ph + 16) + '" text-anchor="middle">' + t + '</text>';
+    }
+    s += '<text x="' + (L + pw) + '" y="' + (T + ph + 28) + '" text-anchor="end">tour</text>';
+    var thr = Math.log10(5e-7);
+    if (thr <= top && thr >= bot) {
+      s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(thr) + '" y2="' + sy(thr) + '" stroke="var(--axis)" stroke-dasharray="4 4"/>';
+      s += '<text class="halo" x="' + (L + pw - 4) + '" y="' + (sy(thr) - 6) + '" text-anchor="end">6 décimales affichées</text>';
+    }
+    var fl = Math.log10(2.2e-16 * Math.max(1, Math.abs(est(R, n))));
+    if (fl >= bot && fl <= top) {
+      s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(fl) + '" y2="' + sy(fl) + '" stroke="var(--axis)" stroke-dasharray="1 4"/>';
+      s += '<text class="halo" x="' + (L + pw - 4) + '" y="' + (sy(fl) + 14) + '" text-anchor="end">limite du float</text>';
+    }
+    var d = '';
+    for (i = 0; i <= n; i++) d += (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(lg(widthAt(R, i))).toFixed(1);
+    s += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.2"/>';
+    var cs = Math.min(state.s, n), cw = widthAt(R, cs);
+    s += '<circle cx="' + sx(cs) + '" cy="' + sy(lg(cw)) + '" r="5" fill="' + col + '"/>';
+    s += '<text class="halo strong" x="' + sx(cs) + '" y="' + (sy(lg(cw)) - 10) + '" text-anchor="' + (cs > n * 0.75 ? 'end' : 'start') + '">' + (cw < 1e-4 ? cw.toExponential(1) : cw.toFixed(4)) + '</text>';
+    s += '</svg>';
+    wrap.innerHTML = s;
+
+    var n6 = 0;
+    for (i = 1; i <= n; i++) { if (widthAt(R, i) < 5e-7) { n6 = i; break; } }
+    var w0 = widthAt(R, 0), wn = widthAt(R, n), need = Math.ceil(Math.log(w0 / 5e-7) / Math.LN2);
+    var msg = 'Largeur de départ ' + num(fw(w0)) + ', divisée par 2 à chaque tour. ';
+    if (n6) {
+      msg += 'Avec ' + num(n) + ' tours elle vaut ' + num(fw(wn)) + ' : 6 décimales sûres dès le tour ' + num(n6) + '.';
+    } else {
+      msg += '<b>Avec ' + n + ' tours elle vaut encore ' + num(fw(wn)) + ' : ce n\'est pas assez pour 6 décimales.</b> Il faut au moins ' + num(need) + ' tours (' + num('log₂(largeur / 5e-7)') + ') ; l\'échelle des racines compte.';
+    }
+    $('convnote').innerHTML = msg;
+  }
+
+  /* ---------- text panels ---------- */
+  function renderCase() {
+    var txt = {
+      three: ['Δ > 0', 'Trois racines réelles distinctes. Les extrema ±m (pointillés) séparent la courbe en trois morceaux où le signe change une seule fois : un intervalle par racine, donc trois dichotomies.'],
+      one: ['Δ < 0', 'Une seule racine réelle : la courbe ne coupe l\'axe qu\'une fois. Les deux autres racines sont complexes conjuguées. Cardan donne les trois, sans dichotomie.'],
+      double: ['Δ = 0', 'Deux solutions distinctes : une racine simple et une racine double (la courbe touche l\'axe sans le traverser, elle compte pour deux). Formules directes : t = 3q/p et t = −3q/(2p).'],
+      triple: ['Δ = 0', 'Une seule solution, triple (p = q = 0) : la courbe traverse l\'axe en s\'aplatissant. Formule directe : x = −b/(3a).']
+    }[M.cls];
+    $('case').innerHTML = '<span class="badge">' + txt[0] + '</span><p>' + txt[1] + '</p>';
+    var pr = M.pr;
+    $('params').innerHTML =
+      '<span><b>P(x)</b>' + polyStr(pr) + '</span>' +
+      '<span><b>sens</b>' + (M.a > 0 ? 'monte à droite' : 'descend à droite') + '</span>' +
+      '<span><b>p</b>' + fp(M.p) + '</span><span><b>q</b>' + fp(M.q) + '</span>' +
+      '<span><b>Δ</b>' + (Math.abs(M.delta) < 1e-9 ? '0' : fp(M.delta)) + '</span>' +
+      (M.m > 0 ? '<span><b>m</b>√(−p/3) = ' + fp(M.m) + '</span>' : '') +
+      '<span><b>x</b>= t ' + (M.shift < 0 ? '− ' : '+ ') + fp(Math.abs(M.shift)) + '</span>';
+  }
+  function solRow(k, v, n) { return '<span class="k">' + k + '</span><span class="v">' + v + (n ? ' <span class="n">' + n + '</span>' : '') + '</span>'; }
+  function renderSolutions() {
+    var n = state.n, e = M.e, rows = '', f = M.f, title, foot = '';
+    var res = function (x) { return 'résidu ' + fp(f(x)); };
+    if (M.cls === 'three') {
+      title = 'Trois solutions réelles, après ' + n + ' tours';
+      M.runs.forEach(function (r, k) { var x = est(r, n); rows += solRow(XS[k], fx(x), 'dans ' + r.name + ' · ' + res(x)); });
+      foot = 'Le résidu est la valeur de a·x³ + b·x² + c·x + d à la racine trouvée : il doit être proche de 0.';
+    } else if (M.cls === 'one') {
+      title = 'Une solution réelle et deux complexes';
+      rows += solRow('x₁', fx(e.xr), 'réelle · ' + res(e.xr));
+      rows += solRow('x₂', fx(e.re) + ' + i' + fx(e.im), 'complexe');
+      rows += solRow('x₃', fx(e.re) + ' − i' + fx(e.im), 'complexe conjuguée');
+    } else if (M.cls === 'double') {
+      title = 'Deux solutions distinctes';
+      rows += solRow('x₁', fx(e.xs), 'racine simple · ' + res(e.xs));
+      rows += solRow('x₂', fx(e.xd), 'racine double (compte pour 2) · ' + res(e.xd));
+      foot = 'Un polynôme du 3e degré a toujours 3 racines en comptant les multiplicités : 1 + 2. Comme dans ton programme, on affiche les solutions distinctes.';
+    } else {
+      title = 'Une solution';
+      rows += solRow('x₁', fx(e.xt), 'racine triple (compte pour 3) · ' + res(e.xt));
+      foot = 'Une seule solution distincte, de multiplicité 3.';
+    }
+    $('solutions').innerHTML = '<h2>' + title + '</h2><div class="sol">' + rows + '</div>' + (foot ? '<p class="foot">' + foot + '</p>' : '');
+  }
+  function renderMethod() {
+    var e = M.e, h = '', sh = (M.shift < 0 ? '− ' : '+ ') + fp(Math.abs(M.shift));
+    if (M.cls === 'one') {
+      h += '<h2>Cardan, étape par étape</h2><ol>';
+      h += '<li>On se ramène à ' + num('t³ + pt + q = 0') + ' avec ' + num('x = t ' + sh) + '. Ici ' + num('p = ' + fp(M.p)) + ' et ' + num('q = ' + fp(M.q)) + '.</li>';
+      h += '<li>' + num('Δ = −(4p³ + 27q²) = ' + fp(M.delta)) + ' est négatif : une seule racine réelle.</li>';
+      h += '<li>' + num('D = q²/4 + p³/27 = ' + fp(e.D)) + ', puis ' + num('u = ∛(−q/2 + √D) = ' + fp(e.u)) + ' et ' + num('v = ∛(−q/2 − √D) = ' + fp(e.v)) + '. Contrôle : ' + num('u·v = ' + fp(e.u * e.v)) + ' doit valoir ' + num('−p/3 = ' + fp(-M.p / 3)) + '.</li>';
+      h += '<li>Racine réelle : ' + num('t = u + v = ' + fp(e.t1)) + ', donc ' + num('x₁ = t ' + sh + ' = ' + fx(e.xr)) + '.</li>';
+      h += '<li>Racines complexes : partie réelle ' + num('−(u+v)/2 ' + sh + ' = ' + fx(e.re)) + ', partie imaginaire ' + num('(√3/2)(u − v) = ' + fx(e.im)) + '. Le décalage ' + num(sh) + ' est un nombre réel : il ne s\'ajoute qu\'à la partie réelle.</li>';
+      h += '</ol>';
+    } else if (M.cls === 'double') {
+      h += '<h2>Formules directes pour Δ = 0</h2><ol>';
+      h += '<li>' + num('p = ' + fp(M.p)) + ' et ' + num('q = ' + fp(M.q)) + ' donnent ' + num('Δ = 0') + ' : le polynôme a une racine multiple.</li>';
+      h += '<li>Racine simple : ' + num('t = 3q/p = ' + fp(e.ts)) + ', donc ' + num('x₁ = t ' + sh + ' = ' + fx(e.xs)) + '.</li>';
+      h += '<li>Racine double : ' + num('t = −3q/(2p) = ' + fp(e.td)) + ', donc ' + num('x₂ = t ' + sh + ' = ' + fx(e.xd)) + '.</li>';
+      h += '</ol><p class="note">La courbe touche l\'axe en x₂ puis repart du même côté : f ne change pas de signe, donc une dichotomie ne pourrait pas encadrer cette racine. Les formules sont le bon outil ici.</p>';
+    } else {
+      h += '<h2>Formule directe pour p = q = 0</h2><ol>';
+      h += '<li>' + num('p = ' + fp(M.p)) + ' et ' + num('q = ' + fp(M.q)) + ' : l\'équation réduite est ' + num('t³ = 0') + ', donc ' + num('t = 0') + '.</li>';
+      h += '<li>' + num('x = t ' + sh + ' = ' + fx(e.xt)) + '. C\'est la seule solution, de multiplicité 3.</li>';
+      h += '</ol>';
+    }
+    $('method').innerHTML = h;
+  }
+  function renderQuad() {
+    var e = M.e, a = M.a, sgn = e.hv > 0 ? 'au-dessus' : 'en dessous';
+    var h = '<p>Un polynôme du 3e degré se factorise en ' + num('f(x) = (x − x₁) · q(x)') + ', avec ici ' + num('q(x) = ' + fp(a) + 'x² ' + (e.beta < 0 ? '− ' : '+ ') + fp(Math.abs(e.beta)) + 'x ' + (e.gamma < 0 ? '− ' : '+ ') + fp(Math.abs(e.gamma))) + '.</p>';
+    h += '<p>La courbe de f coupe l\'axe en <b>x₁</b> seulement : c\'est là que le premier facteur s\'annule. Le facteur q est une parabole dont le sommet est <b>' + sgn + ' de l\'axe</b>, à la hauteur ' + num(fx(e.hv, 4)) + ' : elle ne le touche jamais, donc q n\'a aucune racine réelle.</p>';
+    h += '<p>Les racines complexes sont les deux nombres qui annulent quand même q, une fois qu\'on autorise ' + num('i² = −1') + '. En écrivant ' + num('q(x) = a(x − xᵥ)² + h') + ', on lit :</p>';
+    h += '<p>' + num('x₂,₃ = ' + fx(e.xv, 4) + ' ± i·√(h/a) = ' + fx(e.xv, 4) + ' ± i·' + fx(e.im, 4)) + '</p>';
+    h += '<p class="note">La partie réelle est l\'axe de symétrie de la parabole. La partie imaginaire mesure à quel point le sommet est loin de l\'axe : si on le rapprochait jusqu\'à le poser dessus (h = 0), elle deviendrait nulle et on aurait une racine double réelle, c\'est-à-dire le passage de Δ < 0 à Δ = 0 puis Δ > 0. Elles viennent toujours par paires conjuguées parce que les coefficients sont réels. C\'est le même calcul que ton ' + num('solve_deg2') + ' pour Δ < 0 ; on retrouve ici les valeurs de Cardan : ' + num(fx(e.re, 4) + ' ± i' + fx(e.im, 4)) + '.</p>';
+    $('quadtext').innerHTML = h;
+  }
+  function renderExplain() {
+    var R = M.runs[state.ri], s = state.s, h = '';
+    var st = s >= 1 ? R.st[s - 1] : null;
+    if (!st) {
+      var fl0 = M.f(R.lo0), fh0 = M.f(R.hi0);
+      h += '<h2>Départ : on encadre la racine</h2>';
+      h += '<p>' + num('lo = ' + fx(R.lo0)) + ' et ' + num('hi = ' + fx(R.hi0)) + '. f(lo) = ' + num(fp(fl0)) + ' (' + sgHtml(fl0) + ') et f(hi) = ' + num(fp(fh0)) + ' (' + sgHtml(fh0) + ') ont des signes opposés.</p>';
+      h += '<p class="verdict">La courbe est continue : elle ne peut pas passer d\'un côté à l\'autre de l\'axe sans le traverser. Il y a donc au moins une racine entre ' + num('lo') + ' et ' + num('hi') + '. C\'est l\'invariant que la boucle conserve à chaque tour.</p>';
+    } else {
+      h += '<h2>Tour ' + s + ' sur ' + state.n + '</h2>';
+      h += '<p>L\'intervalle est ' + num('[' + fx(st.lo, 8) + ' ; ' + fx(st.hi, 8) + ']') + ', avec f(lo) ' + sgHtml(st.flo) + ' et f(hi) ' + sgHtml(st.fhi) + '. Le milieu est ' + num('mid = ' + fx(st.mid, 8)) + ' et f(mid) = ' + num(fp(st.fm)) + ' (' + sgHtml(st.fm) + ').</p>';
+      if (st.same) {
+        h += '<p class="verdict"><b>f(mid) et f(lo) ont le même signe.</b> Entre ' + num('lo') + ' et ' + num('mid') + ' la courbe reste du même côté de l\'axe, donc elle ne le traverse pas (elle est continue). Le changement de signe, et la racine avec, se trouve forcément dans ' + num('[mid, hi]') + '. On garde cette moitié : ' + num('lo = mid') + '.</p>';
+      } else {
+        h += '<p class="verdict"><b>f(mid) et f(lo) ont des signes différents.</b> La courbe change de côté entre ' + num('lo') + ' et ' + num('mid') + ', donc elle traverse l\'axe dans ' + num('[lo, mid]') + '. On garde cette moitié : ' + num('hi = mid') + '.</p>';
+      }
+      h += '<p>Nouvel intervalle : ' + num('[' + fx(st.nlo, 8) + ' ; ' + fx(st.nhi, 8) + ']') + ', largeur ' + num(fw(widthAt(R, s))) + '.</p>';
+    }
+    var x = est(R, s);
+    h += '<p class="est">Estimation : x ≈ ' + num(fx(x, 8)) + ' ; résidu a·x³+b·x²+c·x+d ≈ ' + num(fp(M.f(x))) + '.' +
+      (M.a < 0 ? ' Ici a &lt; 0 : tous les signes de f sont inversés par rapport au polynôme monique de ton code, mais la comparaison « même signe » donne les mêmes choix.' : '') + '</p>';
+    $('explain').innerHTML = h;
+  }
+  function renderTable() {
+    var R = M.runs[state.ri], rows = '';
+    for (var i = 1; i <= state.s; i++) {
+      var r = R.st[i - 1];
+      rows += '<tr' + (i === state.s ? ' class="cur"' : '') + '><td>' + i + '</td><td>' + fx(r.lo, 6) + '</td><td>' + fx(r.hi, 6) + '</td><td>' + fx(r.mid, 6) + '</td><td>' + fp(r.fm) + '</td><td>' + (r.same ? 'lo = mid' : 'hi = mid') + '</td></tr>';
+    }
+    $('tbody').innerHTML = rows || '<tr><td colspan="6" style="text-align:left;color:var(--muted)">Aucun tour pour l\'instant.</td></tr>';
+    var tw = $('tablewrap'); tw.scrollTop = tw.scrollHeight;
+  }
+  function renderLegend() {
+    var c = 'var(--c1)', items = [];
+    items.push('<span><svg width="22" height="10"><path d="M1 8 C8 -4 14 14 21 2" fill="none" stroke="var(--curve)" stroke-width="2.4"/></svg>courbe de f(x)</span>');
+    items.push('<span><svg width="22" height="14"><path d="M11 1L17 7L11 13L5 7Z" fill="var(--surface)" stroke="' + c + '" stroke-width="2"/></svg>racine réelle</span>');
+    if (M.cls === 'three') {
+      items.push('<span><svg width="22" height="12"><rect x="1" y="1" width="20" height="10" fill="' + c + '" opacity="0.2"/></svg>intervalle du tour</span>');
+      items.push('<span><svg width="22" height="12"><circle cx="11" cy="6" r="5" fill="' + c + '" stroke="' + c + '" stroke-width="2"/></svg>point à f &gt; 0 (+)</span>');
+      items.push('<span><svg width="22" height="12"><circle cx="11" cy="6" r="5" fill="var(--surface)" stroke="' + c + '" stroke-width="2"/></svg>point à f &lt; 0 (−)</span>');
+      items.push('<span><svg width="22" height="12"><line x1="11" x2="11" y1="0" y2="12" stroke="' + c + '" stroke-dasharray="2 3" stroke-width="1.8"/></svg>milieu testé</span>');
+      items.push('<span><svg width="22" height="12"><line x1="2" x2="20" y1="6" y2="6" stroke="' + c + '" stroke-width="6" stroke-linecap="round"/></svg>moitié conservée</span>');
+    }
+    if (M.cls === 'double' || M.cls === 'triple') {
+      items.push('<span><svg width="22" height="14"><circle cx="11" cy="7" r="6" fill="none" stroke="var(--c2)" stroke-width="2" stroke-dasharray="3 3"/></svg>racine multiple</span>');
+    }
+    if (M.m > 0) items.push('<span><svg width="22" height="12"><line x1="11" x2="11" y1="0" y2="12" stroke="var(--axis)" stroke-dasharray="4 4"/></svg>extrema ±m</span>');
+    $('legend').innerHTML = items.join('');
+  }
+
+  /* ---------- complex plane: |f(alpha + i beta)| ---------- */
+  function pc(ar, ai) {
+    var pr = M.pr, u = pr.a, v = 0, cs = [pr.b, pr.c, pr.d];
+    for (var k = 0; k < 3; k++) {
+      var nu = u * ar - v * ai + cs[k], nv = u * ai + v * ar;
+      u = nu; v = nv;
+    }
+    return [u, v];
+  }
+  function absf(ar, ai) { var z = pc(ar, ai); return Math.sqrt(z[0] * z[0] + z[1] * z[1]); }
+  function complexRoots() {
+    var e = M.e;
+    if (M.cls === 'three') return M.runs.map(function (r, k) { return { re: est(r, NC), im: 0, name: XS[k] }; });
+    if (M.cls === 'one') {
+      var im = Math.abs(e.im);
+      return [{ re: e.xr, im: 0, name: 'x₁' }, { re: e.re, im: im, name: 'x₂' }, { re: e.re, im: -im, name: 'x₃' }];
+    }
+    if (M.cls === 'double') return [{ re: e.xs, im: 0, name: 'x₁' }, { re: e.xd, im: 0, name: 'x₂ (double)' }];
+    return [{ re: e.xt, im: 0, name: 'x₁ (triple)' }];
+  }
+  function planeView(pw, ph) {
+    var rr = 0;
+    complexRoots().forEach(function (r) { rr = Math.max(rr, Math.abs(r.re - M.shift), Math.abs(r.im)); });
+    if (!(rr > 1e-9)) rr = 1;
+    rr *= 1.6;
+    var ah = pw >= ph ? rr * pw / ph : rr, bh = pw >= ph ? rr : rr * ph / pw;
+    return { a0: M.shift - ah, a1: M.shift + ah, b0: -bh, b1: bh };
+  }
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function rgb(hex) {
+    var h = hex.replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return isNaN(n) ? [128, 128, 128] : [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mix(c1, c2, t) { return [c1[0] + (c2[0] - c1[0]) * t, c1[1] + (c2[1] - c1[1]) * t, c1[2] + (c2[2] - c1[2]) * t]; }
+  function betaTargets() {
+    var out = [0];
+    if (M.cls === 'one') out.push(Math.abs(M.e.im), -Math.abs(M.e.im));
+    return out;
+  }
+  function setBeta(v) {
+    var V = M.view, tol = V ? (V.b1 - V.b0) / 80 : 0;
+    betaTargets().forEach(function (t) { if (Math.abs(v - t) < tol) v = t; });
+    state.beta = v;
+    drawPlane(); drawSlice();
+  }
+  function heatImage(nx, ny, V) {
+    var key = nx + 'x' + ny + '|' + cssVar('--surface') + '|' + V.a0 + '|' + V.b0;
+    if (M.heat && M.heat.key === key) return M.heat.img;
+    var Ls = new Float64Array(nx * ny), Lmax = -Infinity, i, j, k;
+    for (j = 0; j < ny; j++) {
+      var be = V.b1 - (j + 0.5) / ny * (V.b1 - V.b0);
+      for (i = 0; i < nx; i++) {
+        var al = V.a0 + (i + 0.5) / nx * (V.a1 - V.a0);
+        var l = Math.log10(absf(al, be) + 1e-300);
+        Ls[j * nx + i] = l;
+        if (l > Lmax) Lmax = l;
+      }
+    }
+    var Lmin = Lmax - 5, lo = rgb(cssVar('--curve')), hi = rgb(cssVar('--surface')), ink = rgb(cssVar('--ink'));
+    var off = document.createElement('canvas');
+    off.width = nx; off.height = ny;
+    var octx = off.getContext('2d'), img = octx.createImageData(nx, ny);
+    for (j = 0; j < ny; j++) {
+      for (i = 0; i < nx; i++) {
+        k = j * nx + i;
+        var t = Math.max(0, Math.min(1, (Ls[k] - Lmin) / (Lmax - Lmin)));
+        var col = mix(lo, hi, t);
+        var band = Math.floor(Ls[k] * 2);
+        if ((i + 1 < nx && Math.floor(Ls[k + 1] * 2) !== band) || (j + 1 < ny && Math.floor(Ls[k + nx] * 2) !== band)) col = mix(col, ink, 0.16);
+        img.data[4 * k] = col[0]; img.data[4 * k + 1] = col[1]; img.data[4 * k + 2] = col[2]; img.data[4 * k + 3] = 255;
+      }
+    }
+    octx.putImageData(img, 0, 0);
+    M.heat = { key: key, img: off };
+    return off;
+  }
+  function drawPlane() {
+    var wrap = $('planewrap'), cv = $('planecv');
+    var w = Math.max(240, wrap.clientWidth), h = Math.round(Math.min(400, Math.max(240, w * 0.78)));
+    var dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + 'px';
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var L = 46, Rm = 10, T = 22, B = 30, pw = w - L - Rm, ph = h - T - B;
+    var V = planeView(pw, ph);
+    M.view = { L: L, T: T, pw: pw, ph: ph, w: w, a0: V.a0, a1: V.a1, b0: V.b0, b1: V.b1 };
+    var sx = function (a) { return L + (a - V.a0) / (V.a1 - V.a0) * pw; };
+    var sy = function (b) { return T + (V.b1 - b) / (V.b1 - V.b0) * ph; };
+
+    var cell = 2, nx = Math.ceil(pw / cell), ny = Math.ceil(ph / cell);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(heatImage(nx, ny, V), L, T, pw, ph);
+
+    var mono = cssVar('--font-mono') || 'monospace', muted = cssVar('--muted'), surf = cssVar('--surface'), ink = cssVar('--ink');
+    function label(txt, x, y, align, color, bold) {
+      ctx.font = (bold ? '500 ' : '') + '11px ' + mono;
+      ctx.textAlign = align; ctx.lineJoin = 'round';
+      ctx.lineWidth = 3; ctx.strokeStyle = surf; ctx.strokeText(txt, x, y);
+      ctx.fillStyle = color; ctx.fillText(txt, x, y);
+    }
+    ctx.font = '11px ' + mono; ctx.fillStyle = muted;
+    var tx = ticks(V.a0, V.a1, w < 520 ? 4 : 6), ty = ticks(V.b0, V.b1, 5);
+    ctx.textAlign = 'center';
+    tx.vals.forEach(function (v) { ctx.fillText(fx(v, tx.dec), sx(v), T + ph + 16); });
+    ctx.textAlign = 'right';
+    ty.vals.forEach(function (v) { ctx.fillText(fx(v, ty.dec), L - 6, sy(v) + 3.5); });
+    ctx.textAlign = 'left'; ctx.fillText('β (partie imaginaire)', L, T - 8);
+    ctx.textAlign = 'right'; ctx.fillText('α (partie réelle)', L + pw, T + ph + 28);
+
+    ctx.save();
+    ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+    if (V.a0 < 0 && V.a1 > 0) {
+      ctx.strokeStyle = cssVar('--axis'); ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(sx(0), T); ctx.lineTo(sx(0), T + ph); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.strokeStyle = cssVar('--c2'); ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(L, sy(0)); ctx.lineTo(L + pw, sy(0)); ctx.stroke();
+    if (state.beta !== 0) {
+      ctx.strokeStyle = cssVar('--c3'); ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(L, sy(state.beta)); ctx.lineTo(L + pw, sy(state.beta)); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    complexRoots().forEach(function (r) {
+      var cx = sx(r.re), cy = sy(r.im);
+      ctx.beginPath(); ctx.arc(cx, cy, 5.5, 0, 2 * Math.PI);
+      ctx.fillStyle = surf; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = ink; ctx.stroke();
+      label(r.name, cx, cy + (r.im < 0 ? 20 : -11), 'center', ink, true);
+    });
+    label('β = 0 : ta courbe', L + 6, sy(0) - 7, 'left', ink, false);
+    ctx.restore();
+    ctx.strokeStyle = cssVar('--line'); ctx.lineWidth = 1;
+    ctx.strokeRect(L + 0.5, T + 0.5, pw - 1, ph - 1);
+
+    var sl = $('beta');
+    sl.min = V.b0; sl.max = V.b1; sl.step = (V.b1 - V.b0) / 400; sl.value = state.beta;
+    $('betaval').textContent = 'β = ' + fx(state.beta, 3);
+  }
+  function planeHover(ev) {
+    var V = M.view, tip = $('planetip'), cv = $('planecv');
+    if (!V) return null;
+    var rc = cv.getBoundingClientRect(), x = ev.clientX - rc.left, y = ev.clientY - rc.top;
+    if (x < V.L || x > V.L + V.pw || y < V.T || y > V.T + V.ph) { tip.hidden = true; return null; }
+    var al = V.a0 + (x - V.L) / V.pw * (V.a1 - V.a0), be = V.b1 - (y - V.T) / V.ph * (V.b1 - V.b0);
+    var z = pc(al, be);
+    tip.innerHTML = 'x = ' + fx(al, 3) + (be < 0 ? ' − i' : ' + i') + fx(Math.abs(be), 3) +
+      '<br>f(x) = ' + fp(z[0]) + (z[1] < 0 ? ' − i' : ' + i') + fp(Math.abs(z[1])) +
+      '<br>|f(x)| = ' + fp(Math.sqrt(z[0] * z[0] + z[1] * z[1])) +
+      '<br><span class="m">clic : placer la tranche ici</span>';
+    tip.hidden = false;
+    tip.style.left = (x > V.w - 200 ? x - 14 - tip.offsetWidth : x + 14) + 'px';
+    tip.style.top = (y + 14) + 'px';
+    return be;
+  }
+  function drawSlice() {
+    var wrap = $('slicewrap'), V = M.view;
+    if (!V) return;
+    var w = Math.max(220, wrap.clientWidth), h = 220, be = state.beta, i, x;
+    var a0 = V.a0, a1 = V.a1, N = 400;
+    var g = function (a) { return Math.abs(M.f(a)); }, fb = function (a) { return absf(a, be); };
+    var ymax = 0, bmin = Infinity, amin = a0;
+    for (i = 0; i <= N; i++) {
+      x = a0 + (a1 - a0) * i / N;
+      if (i > N * 0.2 && i < N * 0.8) ymax = Math.max(ymax, g(x));
+      var v = fb(x);
+      if (v < bmin) { bmin = v; amin = x; }
+    }
+    complexRoots().forEach(function (r) {
+      var v = fb(r.re);
+      if (v < bmin) { bmin = v; amin = r.re; }
+    });
+    ymax = Math.max(ymax, bmin * 1.6, 1e-9) * 1.12;
+    var L = 52, Rm = 10, T = 18, B = 30, pw = w - L - Rm, ph = h - T - B;
+    var sx = function (v) { return L + (v - a0) / (a1 - a0) * pw; };
+    var sy = function (v) { return T + (ymax - v) / ymax * ph; };
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Taille de f le long de la tranche β">';
+    s += '<defs><clipPath id="clip2"><rect x="' + L + '" y="' + T + '" width="' + pw + '" height="' + ph + '"/></clipPath></defs>';
+    var tx = ticks(a0, a1, w < 420 ? 3 : 5), ty = ticks(0, ymax, 4);
+    tx.vals.forEach(function (v) {
+      s += '<line x1="' + sx(v) + '" x2="' + sx(v) + '" y1="' + T + '" y2="' + (T + ph) + '" stroke="var(--grid)"/>';
+      s += '<text x="' + sx(v) + '" y="' + (T + ph + 16) + '" text-anchor="middle">' + fx(v, tx.dec) + '</text>';
+    });
+    ty.vals.forEach(function (v) {
+      s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(v) + '" y2="' + sy(v) + '" stroke="var(--grid)"/>';
+      s += '<text x="' + (L - 6) + '" y="' + (sy(v) + 3.5) + '" text-anchor="end">' + (Math.abs(v) >= 1e6 ? minus(v.toExponential(0)) : fx(v, ty.dec)) + '</text>';
+    });
+    s += '<line x1="' + L + '" x2="' + (L + pw) + '" y1="' + sy(0) + '" y2="' + sy(0) + '" stroke="var(--axis)" stroke-width="1.5"/>';
+    s += '<text x="' + L + '" y="' + (T - 6) + '">|f(α + iβ)|</text>';
+    s += '<text x="' + (L + pw) + '" y="' + (T + ph + 28) + '" text-anchor="end">α</text>';
+    s += '<g clip-path="url(#clip2)">';
+    var d0 = '', d1 = '';
+    for (i = 0; i <= 240; i++) {
+      x = a0 + (a1 - a0) * i / 240;
+      d0 += (i ? 'L' : 'M') + sx(x).toFixed(2) + ' ' + sy(g(x)).toFixed(2);
+      d1 += (i ? 'L' : 'M') + sx(x).toFixed(2) + ' ' + sy(fb(x)).toFixed(2);
+    }
+    if (be !== 0) s += '<path d="' + d0 + '" fill="none" stroke="var(--c2)" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.8"/>';
+    s += '<path d="' + d1 + '" fill="none" stroke="' + (be === 0 ? 'var(--c2)' : 'var(--c3)') + '" stroke-width="2.4"/>';
+    s += '<circle cx="' + sx(amin) + '" cy="' + sy(bmin) + '" r="4.5" fill="' + (be === 0 ? 'var(--c2)' : 'var(--c3)') + '"/>';
+    s += '</g></svg>';
+    wrap.innerHTML = s;
+
+    var touches = bmin < 1e-6 * Math.max(1, ymax);
+    var note = be === 0
+      ? 'Avec β = 0, cette courbe est <b>|f(x)|</b> : ta courbe, repliée au-dessus de l\'axe. Chaque fois qu\'elle touche 0, c\'est une racine réelle.'
+      : 'En pointillés orange, la tranche β = 0 (ta courbe). En rose, la tranche β = ' + num(fx(be, 3)) + '. ';
+    if (be !== 0) {
+      note += touches
+        ? '<b>Elle touche 0 en α = ' + num(fx(amin, 4)) + '</b> : x = ' + num(fx(amin, 4) + (be < 0 ? ' − i' : ' + i') + fx(Math.abs(be), 4)) + ' est une racine. Elle était invisible sur ta courbe parce qu\'elle n\'est pas sur la ligne β = 0.'
+        : 'Son minimum vaut ' + num(fp(bmin)) + ' : pas de racine sur cette tranche.' + (M.cls === 'one' ? ' Déplace-la jusqu\'à β = ±' + num(fx(Math.abs(M.e.im), 4)) + '.' : '');
+    }
+    $('slicenote').innerHTML = note;
+  }
+  function renderPlaneText() {
+    var e = M.e, h;
+    if (M.cls === 'three') h = 'Ici les trois creux sont <b>sur la ligne β = 0</b> : les trois racines sont réelles, et ta courbe les montre toutes. Ailleurs dans le plan, |f| ne descend jamais à 0.';
+    else if (M.cls === 'one') h = 'Un seul creux est sur la ligne β = 0 : c\'est x₁, le seul endroit où ta courbe coupe l\'axe. Les deux autres creux, x₂ et x₃, sont <b>au-dessus et en dessous de la ligne, en miroir</b> : même partie réelle ' + num(fx(e.re, 4)) + ', parties imaginaires ' + num('±' + fx(Math.abs(e.im), 4)) + '. Ce sont les conjuguées : la carte est symétrique par rapport à la ligne β = 0 parce que les coefficients sont réels.';
+    else if (M.cls === 'double') h = 'Les deux creux sont sur la ligne β = 0. Le creux de la racine double (x₂) est plus large et plus plat : deux racines y sont confondues. Si on modifiait un peu les coefficients, il se séparerait en deux creux, soit tous les deux sur la ligne (Δ &gt; 0), soit partis en miroir hors de la ligne (Δ &lt; 0).';
+    else h = 'Un seul creux, très large et très plat : les trois racines sont confondues en x₁, sur la ligne β = 0.';
+    $('planenote').innerHTML = h;
+    var bb = $('betabtns');
+    bb.innerHTML = '';
+    var opts = [{ v: 0, t: 'β = 0 (ta courbe)' }];
+    if (M.cls === 'one') {
+      var im = Math.abs(e.im);
+      opts.push({ v: im, t: 'β = ' + fx(im, 3) + ' (x₂)' }, { v: -im, t: 'β = ' + fx(-im, 3) + ' (x₃)' });
+    }
+    opts.forEach(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = o.t;
+      b.onclick = function () { setBeta(o.v); };
+      bb.appendChild(b);
+    });
+  }
+
+  /* ---------- controls ---------- */
+  var classes = PRESETS.map(function (pr) { var b = build(pr); return b.cls === 'three' ? 'three' : b.cls === 'one' ? 'one' : 'multi'; });
+  function buildPresets() {
+    var pe = $('presets');
+    pe.innerHTML = '';
+    GROUPS.forEach(function (g) {
+      var box = document.createElement('div');
+      box.className = 'group'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', g.title);
+      var lab = document.createElement('span'); lab.className = 'label'; lab.textContent = g.title;
+      var row = document.createElement('div'); row.className = 'row';
+      PRESETS.forEach(function (pr, i) {
+        if (classes[i] !== g.cls) return;
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn p'; b.textContent = polyStr(pr);
+        b.setAttribute('aria-pressed', String(i === state.pi));
+        b.onclick = function () { state.pi = i; state.ri = 0; recompute(); };
+        row.appendChild(b);
+      });
+      box.appendChild(lab); box.appendChild(row); pe.appendChild(box);
+    });
+  }
+  function buildRoots() {
+    var re = $('roots');
+    re.innerHTML = '';
+    M.runs.forEach(function (r, k) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn';
+      b.style.setProperty('--dotc', r.color);
+      b.setAttribute('aria-pressed', String(k === state.ri));
+      b.innerHTML = '<span class="dot"></span>' + r.name + ' <small>' + r.sub + '</small>';
+      b.onclick = function () { stop(); state.ri = k; render(); buildRoots(); };
+      re.appendChild(b);
+    });
+  }
+  function buildN() {
+    var ne = $('nsel');
+    ne.innerHTML = '';
+    [25, 40, 60].forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.textContent = String(v);
+      b.setAttribute('aria-pressed', String(v === state.n));
+      b.onclick = function () { stop(); state.n = v; state.s = Math.min(state.s, v); buildN(); render(); };
+      ne.appendChild(b);
+    });
+  }
+  function stop() { if (state.timer) { clearInterval(state.timer); state.timer = null; $('play').textContent = 'Lecture'; } }
+  function setStep(v) {
+    state.s = Math.max(0, Math.min(state.n, v));
+    $('step').value = state.s;
+    render();
+  }
+  function render() {
+    var three = M.cls === 'three';
+    ['rootsrow', 'stepper', 'optrow', 'explain', 'twocol'].forEach(function (id) { $(id).hidden = !three; });
+    $('method').hidden = three;
+    $('quad').hidden = M.cls !== 'one';
+    drawMain(); renderSolutions();
+    if (three) {
+      $('step').max = state.n; $('step').value = state.s;
+      $('count').textContent = 'tour ' + state.s + ' / ' + state.n;
+      drawConv(); renderExplain(); renderTable();
+    } else {
+      renderMethod();
+      if (M.cls === 'one') { renderQuad(); drawQuad(); }
+    }
+    drawPlane(); drawSlice();
+  }
+  function recompute() {
+    stop();
+    M = build(PRESETS[state.pi]);
+    state.beta = 0;
+    renderPlaneText();
+    state.s = Math.min(state.s, state.n);
+    renderCase(); renderLegend(); buildPresets(); buildRoots(); buildN(); render();
+  }
+
+  $('prev').onclick = function () { stop(); setStep(state.s - 1); };
+  $('next').onclick = function () { stop(); setStep(state.s + 1); };
+  $('step').oninput = function (e) { stop(); setStep(parseInt(e.target.value, 10)); };
+  $('zoom').onchange = function (e) { state.zoom = e.target.checked; render(); };
+  $('play').onclick = function () {
+    if (state.timer) { stop(); return; }
+    if (state.s >= state.n) setStep(0);
+    $('play').textContent = 'Pause';
+    state.timer = setInterval(function () {
+      if (state.s >= state.n) { stop(); return; }
+      setStep(state.s + 1);
+    }, 650);
+  };
+  var redraw = function () {
+    if (!M) return;
+    drawMain();
+    if (M.cls === 'three') drawConv();
+    if (M.cls === 'one') drawQuad();
+    drawPlane(); drawSlice();
+  };
+  if (window.ResizeObserver) new ResizeObserver(redraw).observe($('chartwrap'));
+  else window.addEventListener('resize', redraw);
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  if (mq && mq.addEventListener) mq.addEventListener('change', redraw);
+
+  $('beta').oninput = function (e) { setBeta(parseFloat(e.target.value)); };
+  $('planecv').onmousemove = planeHover;
+  $('planecv').onmouseleave = function () { $('planetip').hidden = true; };
+  $('planecv').onclick = function (ev) { var be = planeHover(ev); if (be !== null) setBeta(be); };
+
+  recompute();
+})();
+</script>
+
+</body></html>

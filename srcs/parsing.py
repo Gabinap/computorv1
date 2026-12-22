@@ -18,8 +18,9 @@ def parse_side(text: str) -> Poly:
     """Tokenize `text`, call parse_expr, fail if tokens remain."""
     tokens = Tokens(text)
     result = parse_expr(tokens)
-    if tokens.peek() is not None:
-        raise ValueError("Unexpected token(s) remaining.")
+    t = tokens.peek()
+    if t is not None:
+        raise ValueError(f"Unexpected token(s) remaining: {t}.")
     return result
 
 
