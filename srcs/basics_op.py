@@ -9,7 +9,7 @@ def ft_sqrt(n: float) -> float:
             f"Cannot compute square root of a negative number ({n}).")
     if n == 0.0:
         return 0.0
-    x = n
+    x = nx = n
     for _ in range(1000):
         nx = (x + n / x) / 2
         if ft_abs(nx - x) <= 1e-15 * nx:
@@ -31,6 +31,11 @@ def ft_pow(x: float, n: int) -> float:
     for _ in range(n):
         result *= x
     return result
+
+
+def ft_round(x: float) -> int:
+    """Return the nearest integer, halves away from zero."""
+    return int(x + 0.5) if x >= 0 else -int(-x + 0.5)
 
 
 def ft_gcd(a: int, b: int) -> int:

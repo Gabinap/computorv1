@@ -1,6 +1,7 @@
 from .basics_op import ft_abs, ft_sqrt, ft_pow, ft_cbrt
 from .display import note, paint, section, sign, step, val
-from .poly import EPS, Poly, degree, format_number as f_n
+from .poly import (EPS, Poly, degree, format_complex, format_number as f_n,
+                   format_real)
 
 PI = 3.141592653589793
 
@@ -14,7 +15,7 @@ def solve_deg1(a: float, b: float) -> float:
 
 
 def solve_deg2(a: float, b: float, c: float) \
-        -> tuple[float, float, float | None]:
+        -> tuple[float, float, float]:
     section("Degree 2: a·X² + b·X + c = 0")
     step("Coefficients:", f"a = {val(a)}, b = {val(b)}, c = {val(c)}")
     x = ft_pow(b, 2) - 4*a*c
@@ -39,7 +40,7 @@ def solve_deg2(a: float, b: float, c: float) \
 
 
 def solve_deg3(a: float, b: float, c: float, d: float) \
-        -> tuple[int, float, float | None, float | None]:
+        -> tuple[int, float, float, float]:
     # p = (3ac - b²) / (3a²)
     p = (3*a*c - ft_pow(b, 2)) / (3*ft_pow(a, 2))
 
@@ -105,8 +106,8 @@ def solve_deg3(a: float, b: float, c: float, d: float) \
         return (2, root_formula(t1),
                 root_formula(t_real_part), t_imag_part)
 
-    # 3 reals roots
-    elif delta > 0:
+    # delta > 0: 3 reals roots
+    else:
         # On suppose Δ > 0 pour le cubique déprimé P(t) = t³ + pt + q,
         #  donc p < 0
         def P(t: float) -> float:
@@ -129,7 +130,7 @@ def solve_deg3(a: float, b: float, c: float, d: float) \
         #  b. Calcule P(mid).
         #  c. Si P(mid) a le même signe que P(lo), alors la racine est du côté
         #     de hi: lo = mid. Sinon elle est du côté de lo: hi = mid.
-        res = []
+        res: list[float] = []
         for k, (lo, hi) in enumerate(intervals, 1):
             step(f"I{k} = [{f_n(lo, True)}, {f_n(hi, True)}]",
                  f"P(lo) {sign(P(lo))}, P(hi) {sign(P(hi))}")
@@ -155,10 +156,8 @@ def solve_deg3(a: float, b: float, c: float, d: float) \
             step(f"   t{k} =", f"{val((lo + hi) / 2)}, "
                  f"X = t - b/3a = {val(res[-1])}")
 
-        return (3, *res)
+        return (3, res[0], res[1], res[2])
 
-
-SOLVERS = {1: solve_deg1, 2: solve_deg2, 3: solve_deg3}
 
 
 def solve(poly: Poly) -> None:
@@ -172,35 +171,39 @@ def solve(poly: Poly) -> None:
             print("Any real number is a solution.")
         else:
             print("No solution.")
-    elif d not in SOLVERS:
+    elif d > 3:
         print(
             "The polynomial degree is strictly greater than 3, I can't solve.")
     else:
         coeffs = [poly.get(k, 0) for k in range(d, -1, -1)]
-        solved = SOLVERS[d](*coeffs)
 
         def f_nt(n: float) -> str:
-            return paint(f_n(n, True), "ok")
-        if d in (0, 1):
+            """Real solution, colored: '-0.25 (-1/4)'."""
+            return paint(format_real(n), "ok")
+
+        def f_cx(re: float, im: float) -> list[str]:
+            """Both conjugates, colored: ['-1/5 + 2i/5', '-1/5 - 2i/5']."""
+            return [paint(z, "ok") for z in format_complex(re, im)]
+
+        if d == 1:
             print("The solution is:")
-            print(f_nt(solved))
+            print(f_nt(solve_deg1(*coeffs)))
         elif d == 2:
-            x, r, ur = solved
+            x, r, ur = solve_deg2(*coeffs)
             if ft_abs(x) <= EPS:
                 print("The solution is:")
                 print(f_nt(r))
             elif x < 0:
                 print("Discriminant is strictly negative, "
                       "the two solutions are:")
-                print(f"{f_nt(r)} + i{f_nt(ur)}")
-                print(f"{f_nt(r)} - i{f_nt(ur)}")
+                print("\n".join(f_cx(r, ur)))
             else:
                 print("Discriminant is strictly positive, "
                       "the two solutions are:")
                 print(f_nt(r))
                 print(f_nt(ur))
-        elif d == 3:
-            x, t1, t2, t3 = solved
+        else:
+            x, t1, t2, t3 = solve_deg3(*coeffs)
             if x == 0:
                 print("Discriminant is zero (p and q as well), "
                       "the solution is:")
@@ -210,11 +213,9 @@ def solve(poly: Poly) -> None:
                 print("\n".join([f_nt(t1) + " (simple)",
                                  f_nt(t2) + " (double)"]))
             elif x == 2:
-                f_complex: str = f_nt(t2) + " + i" + f_nt(t3)
-                s_complex: str = f_nt(t2) + " - i" + f_nt(t3)
                 print("Discriminant is strictly negative, "
                       "the real solution and two complex roots are:")
-                print("\n".join([f_nt(t1), f_complex, s_complex]))
+                print("\n".join([f_nt(t1), *f_cx(t2, t3)]))
             elif x == 3:
                 print("Discriminant is strictly positive, "
                       "the three real solutions are:")

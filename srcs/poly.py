@@ -1,4 +1,4 @@
-from .basics_op import ft_abs
+from .basics_op import ft_abs, ft_gcd, ft_round
 
 Poly = dict[int, float]
 
@@ -47,8 +47,48 @@ def format_number(c: float, format: bool = False) -> str:
     if ft_abs(c - int(c)) <= 1e-6:
         return str(int(c))
     elif format:
-        return f"{c:.6f}"
+        return f"{c:.6f}".rstrip("0").rstrip(".")
     return str(c)
+
+
+def to_fraction(x: float) -> tuple[int, int] | None:
+    """Return x as (num, den) with den <= 1000, or None if irrational."""
+    for den in range(1, 1001):
+        num = ft_round(x * den)
+        if ft_abs(x - num / den) <= EPS * max(1.0, ft_abs(x)):
+            g = ft_gcd(num if num >= 0 else -num, den)
+            return num // g, den // g
+    return None
+
+
+def format_fraction(frac: tuple[int, int], is_complex: bool = False) -> str:
+    """(-1, 4) -> '-1/4'; complex: (2, 5) -> '2i/5', (1, 1) -> 'i'."""
+    num, den = frac
+    top = str(num)
+    if is_complex:
+        top = "i" if num == 1 else f"{num}i"
+    return top if den == 1 else f"{top}/{den}"
+
+
+def format_real(x: float) -> str:
+    """-0.25 -> '-0.25 (-1/4)'; integers and irrationals: decimal only."""
+    frac = to_fraction(x)
+    if frac and frac[1] != 1:
+        return f"{format_number(x, True)} ({format_fraction(frac)})"
+    return format_number(x, True)
+
+
+def format_complex(re: float, im: float) -> tuple[str, str]:
+    """Return re + im·i and re - im·i, im being never 0."""
+    im = ft_abs(im)
+    fr, fi = to_fraction(re), to_fraction(im)
+    if fr and fi:
+        real, imag = format_fraction(fr), format_fraction(fi, True)
+    else:
+        real, imag = format_number(re, True), format_number(im, True) + "i"
+    if ft_abs(re) <= EPS:
+        return imag, f"-{imag}"
+    return f"{real} + {imag}", f"{real} - {imag}"
 
 
 def format_reduced(poly: Poly) -> str:
