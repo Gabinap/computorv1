@@ -1,7 +1,6 @@
 import re
 
-from .poly import (Poly, format_reduced, poly_add, poly_mul, poly_neg,
-                   poly_pow)
+from .poly import Poly, format_reduced, poly_add, poly_mul, poly_neg, poly_pow
 
 TOKEN = re.compile(r"\s*(\d+(?:\.\d+)?|[xX]|\S)")
 
@@ -86,7 +85,7 @@ def parse_power(tokens: Tokens) -> Poly:
     a = parse_atom(tokens)
     if tokens.peek() == "^":
         tokens.next()
-        p = parse_atom(tokens)
+        p = parse_factor(tokens)
         p = {i: j for i, j in p.items() if j != 0}
         if any(i != 0 for i in p):
             raise ValueError("Power can't be a polynomial "
@@ -95,7 +94,7 @@ def parse_power(tokens: Tokens) -> Poly:
         if not b == int(b):
             raise ValueError(f"Power should be an integer ({b}).")
         if b < 0:
-            raise ValueError(f"Power can't be negative ({b}).")
+            raise ValueError(f"Power can't be negative ({int(b)}).")
         return poly_pow(a, int(b))
     return a
 

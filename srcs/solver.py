@@ -1,9 +1,7 @@
-from .basics_op import ft_abs, ft_sqrt, ft_pow, ft_cbrt
+from .basics_op import ft_abs, ft_cbrt, ft_pow, ft_sqrt
 from .display import note, paint, section, sign, step, val
-from .poly import (EPS, Poly, degree, format_complex, format_number as f_n,
-                   format_real)
-
-PI = 3.141592653589793
+from .poly import EPS, Poly, degree, format_complex, format_real
+from .poly import format_number as f_n
 
 
 def solve_deg1(a: float, b: float) -> float:
@@ -24,11 +22,11 @@ def solve_deg2(a: float, b: float, c: float) \
         step("Δ = 0, one double root:", f"X = -b / 2a = {val(-b/(2*a))}")
         return (x, -b/(2*a), x)
     if x > 0:
-        s1 = (-b + ft_sqrt(x)) / (2*a)
-        s2 = (-b - ft_sqrt(x)) / (2*a)
+        s1 = (-b - ft_sqrt(x)) / (2*a)
+        s2 = (-b + ft_sqrt(x)) / (2*a)
         step("Δ > 0, √Δ =", val(ft_sqrt(x)))
-        step("X₁ = (-b + √Δ) / 2a", f"= {val(s1)}")
-        step("X₂ = (-b - √Δ) / 2a", f"= {val(s2)}")
+        step("X₁ = (-b - √Δ) / 2a", f"= {val(s1)}")
+        step("X₂ = (-b + √Δ) / 2a", f"= {val(s2)}")
         return (x, s1, s2)
     else:
         real = -b/(2*a)
@@ -79,17 +77,12 @@ def solve_deg3(a: float, b: float, c: float, d: float) \
 
     # one real and two complex conjugate roots
     elif delta < 0:
-        # t = ∛(-q/2 + √(q²/4 + p³/27)) + ∛(-q/2 - √(q²/4 + p³/27))
-        t = ft_cbrt(-q/2 + ft_sqrt(ft_pow(q, 2)/4 + ft_pow(p, 3)/27)) \
-            + ft_cbrt(-q/2 - ft_sqrt(ft_pow(q, 2)/4 + ft_pow(p, 3)/27))
         # D = q²/4 + p³/27
         D = ft_pow(q, 2)/4 + ft_pow(p, 3)/27
         # u = ∛(-q/2 + √D)
         u = ft_cbrt(-q/2 + ft_sqrt(D))
         # v = ∛(-q/2 - √D)
         v = ft_cbrt(-q/2 - ft_sqrt(D))
-        #       ω = -1/2 + i·√3/2
-        #       w = (-1/2, ft_sqrt(3)/2)
         t1 = u + v
         t_real_part = -(u+v)/2
         t_imag_part = (ft_sqrt(3)/2) * (u - v)
@@ -191,11 +184,11 @@ def solve(poly: Poly) -> None:
         elif d == 2:
             x, r, ur = solve_deg2(*coeffs)
             if ft_abs(x) <= EPS:
-                print("The solution is:")
+                print("Discriminant is zero, the solution is:")
                 print(f_nt(r))
             elif x < 0:
                 print("Discriminant is strictly negative, "
-                      "the two solutions are:")
+                      "the two complex solutions are:")
                 print("\n".join(f_cx(r, ur)))
             else:
                 print("Discriminant is strictly positive, "

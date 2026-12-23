@@ -1,6 +1,6 @@
 def ft_sqrt(n: float) -> float:
     """Return the square root of a number (Newton's method)."""
-    if n != n:
+    if n != n:  # noqa: PLR0124
         raise ValueError(f"{n} is not a number.")
     if n == n*2 and n != 0:
         raise ValueError("An infinit number don't have a square root ({n}).")
@@ -57,7 +57,7 @@ def ft_mod(a: int, b: int) -> int:
 
 
 def ft_cbrt(n: float) -> float:
-    if n != n:
+    if n != n:  # noqa: PLR0124
         raise ValueError(f"{n} is not a number.")
     if n == n*2 and n != 0:
         raise ValueError("An infinit number don't have a cubic root ({n}).")
