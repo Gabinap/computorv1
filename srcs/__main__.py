@@ -1,7 +1,7 @@
 from os import environ
 from sys import argv, exit, stderr, stdout
 
-from .display import Mode, paint, section, step
+from .display import Mode, paint
 from .parsing import parse
 from .poly import degree, format_reduced, ft_reduce
 from .solver import solve
@@ -36,14 +36,7 @@ def main():
         print("Error: no equation provided.", file=stderr)
         exit(1)
     try:
-        left, right = parse(equation)
-        section("Parsing")
-        step("Input:", equation)
-        step("Left side:", format_reduced(left))
-        step("Right side:", format_reduced(right))
-        step("Move everything to the left:",
-             f"({format_reduced(left)}) - ({format_reduced(right)}) = 0")
-        reduced = ft_reduce(left, right)
+        reduced = ft_reduce(*parse(equation))
         print(paint("Reduced form:", "bold"),
               f"{format_reduced(reduced)} = 0")
         if degree(reduced) > 0:
