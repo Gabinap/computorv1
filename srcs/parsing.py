@@ -1,6 +1,14 @@
 import re
 
-from .poly import Poly, format_reduced, poly_add, poly_mul, poly_neg, poly_pow
+from .poly import (
+    Poly,
+    format_reduced,
+    poly_add,
+    poly_div,
+    poly_mul,
+    poly_neg,
+    poly_pow,
+)
 
 TOKEN = re.compile(r"\s*(\d+(?:\.\d+)?|[xX]|\S)")
 
@@ -46,11 +54,28 @@ class Tokens:
         self.next()
 
 
-# expr   := term (('+' | '-') term)*
-# term   := factor (['*'] factor)*
-# factor := ['+' | '-'] power
-# power  := atom ['^' atom]
-# atom   := NUMBER | 'X' | '(' expr ')'
+# How one side of the equation is read.
+# Each function handles one level of priority and calls the next one
+# to read the pieces it combines. Example: "2X^2 - X / 4 + 1".
+#
+# parse_expr    pieces joined by '+' or '-'
+#               "2X^2 - X / 4 + 1"  ->  "2X^2", "X / 4", "1"
+#
+# parse_term    pieces joined by '*', '/', or nothing (hidden '*')
+#               "2X^2"   ->  "2", "X^2"
+#               "X / 4"  ->  "X", "4"
+#
+# parse_factor  a piece with an optional '+' or '-' in front
+#               "-X^2"   ->  minus "X^2"
+#
+# parse_power   a piece with an optional '^' and exponent
+#               "X^2"    ->  "X", exponent "2" (integer, 0 or more)
+#
+# parse_atom    the smallest piece: a number, X, or a parenthesis
+#               "4", "4.5", "X", "(X + 1)"
+#
+# A hidden '*' right after '/' is refused: "1/2X" could mean
+# (1/2) * X or 1 / (2X).
 def parse_expr(tokens: Tokens) -> Poly:
     res = parse_term(tokens)
     while tokens.peek() in ("+", "-"):
@@ -64,10 +89,16 @@ def parse_expr(tokens: Tokens) -> Poly:
 
 def parse_term(tokens: Tokens) -> Poly:
     res = parse_factor(tokens)
-    while tokens.peek() in ("*", "(", "x", "X"):
-        if tokens.peek() == "*":
+    op = None
+    while tokens.peek() in ("*", "/", "(", "x", "X"):
+        prev, op = op, tokens.peek()
+        if op in ("*", "/"):
             tokens.next()
-        res = poly_mul(res, parse_factor(tokens))
+        elif prev == "/":
+            raise ValueError("Ambiguous product after '/': "
+                             "write (a / b) * X or a / (b * X).")
+        factor = parse_factor(tokens)
+        res = poly_div(res, factor) if op == "/" else poly_mul(res, factor)
     return res
 
 

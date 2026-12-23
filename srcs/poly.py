@@ -16,6 +16,17 @@ def poly_neg(a: Poly) -> Poly:
     return {i: -c for i, c in a.items()}
 
 
+def poly_div(a: Poly, b: Poly) -> Poly:
+    """Divide a by b, b being a non-zero constant."""
+    b = {i: c for i, c in b.items() if ft_abs(c) > EPS}
+    if any(i != 0 for i in b):
+        raise ValueError("Can't divide by a polynomial expression "
+                         f"({format_reduced(b)}).")
+    if not b:
+        raise ValueError("Division by zero.")
+    return {i: c / b[0] for i, c in a.items()}
+
+
 def poly_mul(a: Poly, b: Poly) -> Poly:
     res: Poly = {}
     for i, ca in a.items():
